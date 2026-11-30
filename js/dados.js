@@ -176,15 +176,37 @@ async function txDel(id){
   return true;
 }
 async function cfgSave(patch, quiet){
+  const previous = fincfg;
   fincfg = Object.assign({}, fincfg, patch);
-  if (finMeta) { try { await finMeta.doc("cfg").set(JSON.parse(JSON.stringify(fincfg))); } catch { finLocal.save(); toast("Não consegui sincronizar o planejamento. Mantive uma cópia neste navegador."); return false; } }
-  else finLocal.save();
+  if (finMeta) {
+    try { await finMeta.doc("cfg").set(JSON.parse(JSON.stringify(fincfg))); }
+    catch {
+      try { finLocal.save(); toast("Não consegui sincronizar o planejamento. Mantive uma cópia neste navegador."); }
+      catch { fincfg = previous; toast("Não consegui salvar o planejamento. A alteração foi desfeita."); }
+      return false;
+    }
+  } else {
+    try { finLocal.save(); }
+    catch { fincfg = previous; toast("Não consegui salvar o planejamento neste navegador."); return false; }
+  }
   if (!quiet) toast("Planejamento salvo.");
   renderFinIfOpen();
+  return true;
 }
 async function anSave(m, text){
+  const previous = finAn;
   finAn = Object.assign({}, finAn, { [m]: { text, at:new Date().toISOString() } });
-  if (finMeta) { try { await finMeta.doc("an-"+m).set(finAn[m]); } catch { finLocal.save(); toast("Análise salva neste navegador, mas não foi sincronizada."); return false; } } else finLocal.save();
+  if (finMeta) {
+    try { await finMeta.doc("an-"+m).set(finAn[m]); }
+    catch {
+      try { finLocal.save(); toast("Análise salva neste navegador, mas não foi sincronizada."); }
+      catch { finAn = previous; toast("Não consegui salvar a análise. A alteração foi desfeita."); }
+      return false;
+    }
+  } else {
+    try { finLocal.save(); }
+    catch { finAn = previous; toast("Não consegui salvar a análise neste navegador."); return false; }
+  }
   return true;
 }
 
