@@ -13,8 +13,13 @@ async function addItem(data){
   const id = newId(); items.push({ id, ...it }); local.save(); renderAll(); return id;
 }
 async function updateItem(id, patch){
-  if (col) { try { await col.doc(id).update(patch); } catch { toast("Não consegui salvar a alteração."); } return; }
-  const it = items.find(x => x.id === id); if (it) { Object.assign(it, patch); local.save(); renderAll(); }
+  if (col) {
+    try { await col.doc(id).update(patch); return true; }
+    catch { toast("Não consegui salvar a alteração."); return false; }
+  }
+  const it = items.find(x => x.id === id);
+  if (!it) return false;
+  Object.assign(it, patch); local.save(); renderAll(); return true;
 }
 async function removeItem(id){
   const it = items.find(x => x.id === id); if (!it) return;
