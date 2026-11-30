@@ -29,12 +29,14 @@ let moto = { km: 0, oilKm: 0, oilEvery: 4000, licenca: "", fuel: [] };
 try { moto = Object.assign(moto, JSON.parse(localStorage.getItem("iris.moto") || "{}")); } catch {}
 if (!Array.isArray(moto.fuel)) moto.fuel = [];
 function motoRemote(d){ if (!d) return; moto = Object.assign({}, moto, d); if (!Array.isArray(moto.fuel)) moto.fuel = []; try { localStorage.setItem("iris.moto", JSON.stringify(moto)); } catch {} if (current === "moto") { motoPanel(); motoFuelPanel(); } }
+let motoSaveWarning = false;
 async function motoSave(){
+  motoSaveWarning = false;
   let localOk = false;
   try { localStorage.setItem("iris.moto", JSON.stringify(moto)); localOk = true; } catch { toast("Não consegui gravar os dados da moto neste navegador."); }
   if (typeof finMeta !== "undefined" && finMeta) {
     try { await finMeta.doc("moto").set(JSON.parse(JSON.stringify(moto))); return true; }
-    catch { toast(localOk ? "Dados da moto mantidos neste navegador, mas a sincronização falhou." : "Falha ao salvar os dados da moto."); return false; }
+    catch { motoSaveWarning = true; toast(localOk ? "Dados da moto mantidos neste navegador, mas a sincronização falhou." : "Falha ao salvar os dados da moto."); return localOk; }
   }
   return localOk;
 }
@@ -96,10 +98,18 @@ async function motoAddFuel(e){
   e.preventDefault();
   const d = $("mfD").value || today(), v = +String($("mfV").value).replace(",", ".") || 0, l = +String($("mfL").value).replace(",", ".") || 0, km = +$("mfK").value || moto.km || 0, full = $("mfFull").checked, fin = $("mfFin").checked;
   if (!l && !v) { toast("Informe os litros ou o valor."); return; }
+  const previousKm = moto.km || 0;
   const id = "f" + Date.now().toString(36);
   moto.fuel.push({ id, d, v, l: l || (v && motoFuel().ppl ? v / motoFuel().ppl : 0), km, full });
   if (km > (moto.km || 0)) moto.km = km;
-  await motoSave();
+  const fuelSaved = await motoSave();
+  if (!fuelSaved) {
+    moto.fuel = moto.fuel.filter(x => x.id !== id);
+    moto.km = previousKm;
+    motoFuelPanel(); motoPanel(); motoTankLevel();
+    toast("Não consegui salvar o abastecimento. Nenhum lançamento financeiro foi criado.");
+    return;
+  }
   if (fin && v && typeof txAdd === "function") {
     const fuel = moto.fuel.find(x => x.id === id);
     try {
@@ -113,7 +123,8 @@ async function motoAddFuel(e){
     } catch { toast("Abastecimento salvo, mas não consegui confirmar o lançamento financeiro. Tente sincronizar novamente."); }
   }
   $("mfV").value = ""; $("mfL").value = ""; $("mfK").value = "";
-  motoFuelPanel(); motoPanel(); motoTankLevel(); toast(fin && v ? "Abastecimento salvo e lançado em Finanças." : "Abastecimento salvo.");
+  motoFuelPanel(); motoPanel(); motoTankLevel();
+  toast(motoSaveWarning ? "Abastecimento salvo neste navegador; sincronização pendente." : fin && v ? "Abastecimento salvo e lançado em Finanças." : "Abastecimento salvo.");
 }
 
 function renderMoto(){
@@ -167,7 +178,7 @@ function renderMoto(){
         <ul class="mt-plan">${MOTO_PLAN.map(p => `<li><b>${p[0]}</b><span>${p[1]}</span>${p[2] ? `<small>${p[2]}</small>` : ""}</li>`).join("")}</ul>
       </section>
       <p class="small muted mt-src">Dados do manual do proprietário Honda Lead 110.</p>`;
-    $("mtForm").addEventListener("submit", async e => { e.preventDefault(); moto.km = +$("mtKm").value || 0; moto.oilKm = +$("mtOil").value || 0; moto.oilEvery = +$("mtEvery").value || 4000; moto.licenca = $("mtLic").value || ""; const saved = await motoSave(); motoPanel(); motoFuelPanel(); motoTankLevel(); if (saved) toast("Moto atualizada."); });
+    $("mtForm").addEventListener("submit", async e => { e.preventDefault(); moto.km = +$("mtKm").value || 0; moto.oilKm = +$("mtOil").value || 0; moto.oilEvery = +$("mtEvery").value || 4000; moto.licenca = $("mtLic").value || ""; const saved = await motoSave(); motoPanel(); motoFuelPanel(); motoTankLevel(); if (saved) toast(motoSaveWarning ? "Moto salva neste navegador; sincronização pendente." : "Moto atualizada."); });
     $("mfForm").addEventListener("submit", motoAddFuel);
     v.querySelectorAll(".mt-ctl .chip").forEach(b => b.addEventListener("click", () => motoView(b.dataset.v, b)));
   }
