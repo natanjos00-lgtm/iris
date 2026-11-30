@@ -29,7 +29,12 @@ function extra(source: string, d: Record<string, unknown>) {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  try {
+    const raw = await req.arrayBuffer();
+    if (raw.byteLength > 2 * 1024 * 1024) return json({ error: "too_large" }, 413);
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch { return json({ error: "bad_json" }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_body" }, 400);
   const token = String(body?.token ?? "");
   if (token.length < 30 || token.length > 200) return json({ error: "forbidden" }, 403);
   const { data: con } = await svc.from("connectors").select("id,user_id,status").eq("token_hash", await sha256(token)).maybeSingle();
