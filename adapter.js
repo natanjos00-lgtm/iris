@@ -237,7 +237,18 @@
   };
   sample.limits = async () => ({ tools: true, images: { maxCount: 4, mediaTypes: ["image/png", "image/jpeg", "image/webp"] } });
   sample.json = async (prompt, opts = {}) => {
-    const images = opts.images ? await Promise.all(opts.images.map(blobToB64)) : [];
+    /* A geração estruturada também envia conteúdo à IA: não pode contornar a proteção. */
+    if (!window.irisPrivacy) {
+      throw { code: "privacy_unavailable", message: "A proteção de privacidade não está disponível. Nenhum conteúdo foi enviado." };
+    }
+    const files = Array.isArray(opts.images) ? opts.images : [];
+    if (files.length > 4) throw { code: "too_many_images", message: "Envie no máximo 4 imagens por vez." };
+    const allowed = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+    for (const file of files) {
+      if (!allowed.has(String(file.type || "").toLowerCase())) throw { code: "invalid_image_type", message: "Formato não permitido. Use PNG, JPEG, WebP ou PDF." };
+      if (file.size > 2 * 1024 * 1024) throw { code: "image_too_large", message: "Cada arquivo deve ter no máximo 2 MB." };
+    }
+    const images = await Promise.all(files.map(blobToB64));
     const P = priv();
     const d = await callFn("chat", { messages: [{ role: "user", content: P.mask(prompt) }], json: true, images });
     let out; try { out = JSON.parse(d.text); } catch { const m = d.text.match(/[\[{][\s\S]*[\]}]/); if (m) out = JSON.parse(m[0]); else throw { code: "bad_json" }; }
