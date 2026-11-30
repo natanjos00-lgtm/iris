@@ -235,7 +235,7 @@
     }
     return { text: "Fiz o que consegui por aqui. Me diga se quer que eu continue.", truncated: false };
   };
-  sample.limits = async () => ({ tools: true, images: { maxCount: 4, mediaTypes: ["image/png", "image/jpeg", "image/webp"] } });
+  sample.limits = async () => ({ tools: true, images: { maxCount: 4, maxTotalBytes: 2097152, mediaTypes: ["image/png", "image/jpeg", "image/webp", "application/pdf"] } });
   sample.json = async (prompt, opts = {}) => {
     /* A geração estruturada também envia conteúdo à IA: não pode contornar a proteção. */
     if (!window.irisPrivacy) {
@@ -244,10 +244,14 @@
     const files = Array.isArray(opts.images) ? opts.images : [];
     if (files.length > 4) throw { code: "too_many_images", message: "Envie no máximo 4 imagens por vez." };
     const allowed = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+    let totalBytes = 0;
     for (const file of files) {
       if (!allowed.has(String(file.type || "").toLowerCase())) throw { code: "invalid_image_type", message: "Formato não permitido. Use PNG, JPEG, WebP ou PDF." };
       if (file.size > 2 * 1024 * 1024) throw { code: "image_too_large", message: "Cada arquivo deve ter no máximo 2 MB." };
+      totalBytes += file.size;
     }
+    /* Base64 aumenta o tamanho em ~33%; manter o total baixo evita 413 no servidor. */
+    if (totalBytes > 2 * 1024 * 1024) throw { code: "images_too_large", message: "O conjunto de arquivos deve ter no máximo 2 MB." };
     const images = await Promise.all(files.map(blobToB64));
     const P = priv();
     const d = await callFn("chat", { messages: [{ role: "user", content: P.mask(prompt) }], json: true, images });
