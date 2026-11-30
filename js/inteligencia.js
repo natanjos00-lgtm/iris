@@ -55,10 +55,20 @@ const TOOLS = [
   { name:"criar_evento", description:"Cria um evento no Google Agenda depois que ela confirma na tela. data AAAA-MM-DD; inicio e fim HH:MM (omita para dia inteiro). Retorna se foi criado.",
     inputSchema:{ type:"object", properties:{ titulo:{type:"string"}, data:{type:"string"}, inicio:{type:"string"}, fim:{type:"string"}, local:{type:"string"} }, required:["titulo","data"] },
     async execute(i, ctx){
-      const date = String(i.data).slice(0,10); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("data inválida");
-      const tm = x => /^\d{2}:\d{2}$/.test(String(x||"")) ? String(x) : null;
-      const start = tm(i.inicio), end = tm(i.fim) || (start ? `${String(Math.min(23, +start.slice(0,2)+1)).padStart(2,"0")}:${start.slice(3)}` : null);
-      const allDay = !start; const title = String(i.titulo).slice(0,200);
+      const date = String(i.data || "").slice(0,10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error("data inválida");
+      const tm = x => {
+        if (x == null || x === "") return null;
+        const m = /^(\d{2}):(\d{2})$/.exec(String(x));
+        if (!m || +m[1] > 23 || +m[2] > 59) throw new Error("horário inválido");
+        return String(x);
+      };
+      const start = tm(i.inicio), suppliedEnd = tm(i.fim);
+      if (!start && suppliedEnd) throw new Error("informe o horário de início também");
+      const end = suppliedEnd || (start ? `${String(Math.min(23, +start.slice(0,2)+1)).padStart(2,"0")}:${start.slice(3)}` : null);
+      if (start && end && end <= start) throw new Error("o horário de término precisa ser depois do início");
+      const allDay = !start; const title = String(i.titulo || "").trim().slice(0,200);
+      if (!title) throw new Error("informe o título do evento");
       const ok = ctx && ctx.preapproved ? true : await askConfirm(`Criar "${title}" no Google Agenda, ${prettyDay(date)}${allDay ? ", dia inteiro" : `, das ${start} às ${end}`}${i.local ? ", em " + String(i.local).slice(0,100) : ""}?`);
       if (!ok) return { criado:false, motivo:"Ela preferiu não criar agora." };
       await createEvent({ title, date, start, end, allDay, location:i.local }); return { criado:true }; } },
