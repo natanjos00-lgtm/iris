@@ -193,6 +193,11 @@
   /* Toda chamada à IA passa pela privacidade: CPF, cartões e valores saem como marcadores e voltam reais só na tela. */
   const priv = () => (window.irisPrivacy ? window.irisPrivacy.session() : { maskContents: c => c, maskDeep: v => v, unmask: t => t, unmaskDeep: v => v, mask: t => t });
   const sample = async (messages, opts = {}) => {
+    /* A proteção de dados é obrigatória mesmo em conversas sem ferramentas:
+       se o módulo de privacidade falhar, não enviar conteúdo sem mascaramento. */
+    if (!window.irisPrivacy) {
+      throw { code: "privacy_unavailable", message: "A proteção de privacidade não está disponível. Nenhum conteúdo foi enviado." };
+    }
     const P = priv();
     const tools = Array.isArray(opts.tools) && opts.tools.length ? opts.tools : null;
     /* Segurança fail-closed: nunca executar ferramentas se o módulo de permissões
