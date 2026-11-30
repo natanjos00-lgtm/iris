@@ -100,11 +100,23 @@ const TOOLS = [
     execute(){ return finSummary(); } },
   { name:"registrar_lancamento", description:"Registra um gasto ou entrada. tipo: saida|entrada. forma: pix|debito|credito|dinheiro|boleto. Categorias de gasto: Moradia, Contas da casa, Mercado, Alimentação fora, Delivery, Transporte, Saúde, Educação, Beleza e cuidado, Lazer, Compras, Enxoval (itens para a casa nova), Assinaturas, Presentes, Outros. data AAAA-MM-DD (padrão hoje). parcelas só para crédito.",
     inputSchema:{ type:"object", properties:{ tipo:{type:"string"}, valor:{type:"string", description:"valor em reais, como 42,50; pode ser um marcador como [VALOR_1]"}, descricao:{type:"string"}, categoria:{type:"string"}, forma:{type:"string"}, data:{type:"string"}, parcelas:{type:"number"}, cartao:{type:"string"} }, required:["tipo","valor","descricao"] },
-    async execute(i){ const type = i.tipo === "entrada" ? "entrada" : "saida"; const method = METHODS[i.forma] ? i.forma : "pix"; const n = method === "credito" ? Math.max(1, Math.min(48, Math.round(+i.parcelas || 1))) : 1;
+    async execute(i){
+      if (i.tipo !== "entrada" && i.tipo !== "saida") throw new Error("tipo de lançamento inválido");
+      const type = i.tipo;
+      const method = i.forma == null || i.forma === "" ? "pix" : i.forma;
+      if (!METHODS[method]) throw new Error("forma de pagamento inválida");
+      const rawAmount = window.irisPrivacy ? irisPrivacy.toNumber(i.valor) : Number(i.valor);
+      if (!Number.isFinite(rawAmount) || rawAmount <= 0) throw new Error("informe um valor positivo e válido");
+      const n = method === "credito" ? (i.parcelas == null || i.parcelas === "" ? 1 : Number(i.parcelas)) : 1;
+      if (!Number.isInteger(n) || n < 1 || n > 48) throw new Error("o número de parcelas precisa estar entre 1 e 48");
       const cat = type === "entrada" ? (INCATS.includes(i.categoria) ? i.categoria : "Outras entradas") : (CATS.includes(i.categoria) ? i.categoria : "Outros");
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(i.data||"")) ? String(i.data) : today();
-      const id = await txAdd({ type, amount:(window.irisPrivacy ? irisPrivacy.toNumber(i.valor) : (+i.valor||0))/n, desc:String(i.descricao), cat, method, card: method === "credito" ? (String(i.cartao||"") || ((fincfg.cards||[])[0]||{}).name || null) : null, date, inst: n > 1 ? { k:1, n } : null });
-      if (!id) throw new Error("não salvou"); return { ok:true, id }; } },
+      const date = i.data == null || i.data === "" ? today() : String(i.data);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error("data inválida");
+      const desc = String(i.descricao || "").trim();
+      if (!desc) throw new Error("informe a descrição do lançamento");
+      const id = await txAdd({ type, amount:rawAmount/n, desc, cat, method, card: method === "credito" ? (String(i.cartao||"") || ((fincfg.cards||[])[0]||{}).name || null) : null, date, inst: n > 1 ? { k:1, n } : null });
+      if (!id) throw new Error("não salvou"); return { ok:true, id };
+    } },
   { name:"adicionar_etapas", description:"Acrescenta etapas (lista de textos curtos) a um objetivo, projeto, atividade ou prova, pelo id.", inputSchema:{ type:"object", properties:{ id:{type:"string"}, etapas:{type:"array", items:{type:"string"}} }, required:["id","etapas"] },
     async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado");
       const ns = [...(it.steps||[]), ...(Array.isArray(i.etapas)?i.etapas:[]).slice(0,8).map(t => ({ t:String(t).slice(0,140), done:false }))]; if (!(await updateItem(it.id, { steps: ns }))) throw new Error("não consegui salvar as etapas"); return { ok:true }; } }
