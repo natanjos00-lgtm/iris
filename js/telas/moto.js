@@ -82,7 +82,7 @@ function motoFuelPanel(){
       </div>
     </div>
     ${F.list.length ? `<ul class="mt-fills">${F.list.slice(-6).reverse().map(x => `<li><span>${new Date(x.d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span><span>${mtN(x.l, 1)} L${x.full ? " ✓" : ""}</span><span>${brl(x.v)}</span><span>${mtN(x.km)} km</span><button type="button" class="mt-del" data-id="${mtEsc(x.id)}" aria-label="Apagar abastecimento de ${new Date(x.d + "T12:00:00").toLocaleDateString("pt-BR")}">×</button></li>`).join("")}</ul>` : ""}`;
-  el.querySelectorAll(".mt-del").forEach(b => b.addEventListener("click", async () => { const fuel = moto.fuel.find(x => x.id === b.dataset.id); if (!fuel) return; if (fuel.finTxId) { try { await txDel(fuel.finTxId); } catch { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } moto.fuel = moto.fuel.filter(x => x.id !== b.dataset.id); await motoSave(); motoFuelPanel(); motoTankLevel(); }));
+  el.querySelectorAll(".mt-del").forEach(b => b.addEventListener("click", async () => { const fuel = moto.fuel.find(x => x.id === b.dataset.id); if (!fuel) return; if (fuel.finTxId) { try { const removed = await txDel(fuel.finTxId); if (removed === false) { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } catch { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } moto.fuel = moto.fuel.filter(x => x.id !== b.dataset.id); await motoSave(); motoFuelPanel(); motoTankLevel(); }));
 }
 async function motoAddFuel(e){
   e.preventDefault();
