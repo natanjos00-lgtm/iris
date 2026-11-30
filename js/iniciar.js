@@ -16,9 +16,25 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
   if (db && uid) {
     const base = "data/users/" + uid + "/iris";
     col = db.collection(base + "/items"); finCol = db.collection(base + "/fintx"); finMeta = db.collection(base + "/fin");
-    let migrated = false;
+    let migrated = false, itemMigrationRunning = false;
     col.onSnapshot(async snap => { clearTimeout(fallback); items = snap.docs.map(d => ({ id:d.id, ...d.data() })); loaded = true;
-      if (!migrated) { migrated = true; const old = store.get("iris.items", []); if (snap.empty && old.length && !store.get("iris.migrated", false)) { store.set("iris.migrated", true); for (const it of old) { const { id, ...b } = it; try { await col.doc().set(b); } catch {} } toast("Trouxe suas listas deste navegador para o seu espaço."); } }
+      if (!migrated && !itemMigrationRunning && !store.get("iris.migrated", false)) {
+        const old = store.get("iris.items", []);
+        if (Array.isArray(old) && old.length) {
+          itemMigrationRunning = true;
+          const imported = new Set(snap.docs.map(d => String(d.data().legacyId || "")));
+          let failed = false, count = 0;
+          for (const it of old) {
+            if (!it || !it.id || imported.has(String(it.id))) continue;
+            const { id, ...body } = it;
+            try { await col.doc().set(Object.assign({}, body, { legacyId:String(id) })); imported.add(String(id)); count++; }
+            catch { failed = true; break; }
+          }
+          if (!failed) { migrated = true; store.set("iris.migrated", true); if (count) toast("Suas listas antigas foram sincronizadas."); }
+          else toast("Parte das listas antigas não foi sincronizada. A cópia original continua neste navegador.");
+          itemMigrationRunning = false;
+        } else migrated = true;
+      }
       renderAll(); },
       () => { clearTimeout(fallback); col = null; local.load(); loaded = true; toast("Suas listas estão sendo guardadas só neste navegador por enquanto."); renderAll(); });
     finCol.onSnapshot(snap => { fintx = snap.docs.map(d => ({ id:d.id, ...d.data() })); migrateFinLocalTransactions(); renderFinIfOpen(); }, () => { finCol = null; finMeta = null; finLocal.load(); renderFinIfOpen(); });
