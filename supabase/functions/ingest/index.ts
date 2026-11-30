@@ -37,7 +37,8 @@ Deno.serve(async (req: Request) => {
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_body" }, 400);
   const token = String(body?.token ?? "");
   if (token.length < 30 || token.length > 200) return json({ error: "forbidden" }, 403);
-  const { data: con } = await svc.from("connectors").select("id,user_id,status").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data: con, error: connectorError } = await svc.from("connectors").select("id,user_id,status").eq("token_hash", await sha256(token)).maybeSingle();
+  if (connectorError) return json({ error: "connector_lookup_failed" }, 500);
   if (!con) return json({ error: "forbidden" }, 403);
   if (con.status === "pausado") return json({ ok: true, pausado: true, recebidos: 0 });
 
