@@ -22,10 +22,28 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
       renderAll(); },
       () => { clearTimeout(fallback); col = null; local.load(); loaded = true; toast("Suas listas estão sendo guardadas só neste navegador por enquanto."); renderAll(); });
     finCol.onSnapshot(snap => { fintx = snap.docs.map(d => ({ id:d.id, ...d.data() })); migrateFinLocalTransactions(); renderFinIfOpen(); }, () => { finCol = null; finMeta = null; finLocal.load(); renderFinIfOpen(); });
-    let motoMigrationStarted = false;
+    let motoMigrationStarted = false, finMetaMigrationStarted = false;
     finMeta.onSnapshot(snap => {
-      const hasRemoteMoto = snap.docs.some(d => d.id === "moto");
+      const remoteKeys = new Set(snap.docs.map(d => d.id));
+      const hasRemoteMoto = remoteKeys.has("moto");
       for (const d of snap.docs) { if (d.id === "cfg") fincfg = Object.assign({ income:0, savingsPct:10, reserve:0, reserveGoalMonths:6, budgets:{}, cards:[], fixed:[] }, d.data()); else if (d.id === "prefs") { prefs = Object.assign({}, prefs, d.data()); store.set("iris.prefs", prefs); applyName(); } else if (d.id === "chat") { try { chatRemote(d.data()); } catch {} } else if (d.id === "moto") { try { motoRemote(d.data()); } catch {} } else if (d.id.startsWith("an-")) finAn = Object.assign({}, finAn, { [d.id.slice(3)]: d.data() }); }
+      if (!finMetaMigrationStarted) {
+        finMetaMigrationStarted = true;
+        const localCfg = store.get("iris.fincfg", null);
+        const hasLocalCfg = localCfg && typeof localCfg === "object" && Object.keys(localCfg).length > 0;
+        if (!remoteKeys.has("cfg") && hasLocalCfg) {
+          finMeta.doc("cfg").set(localCfg).then(() => toast("Seu planejamento financeiro deste navegador foi sincronizado.")).catch(() => toast("Não consegui sincronizar o planejamento antigo. A cópia local foi preservada."));
+        }
+        const localAnalyses = store.get("iris.finan", {});
+        if (localAnalyses && typeof localAnalyses === "object") {
+          for (const [month, analysis] of Object.entries(localAnalyses)) {
+            const key = "an-" + month;
+            if (!remoteKeys.has(key) && analysis && typeof analysis === "object") {
+              finMeta.doc(key).set(analysis).catch(() => toast("Uma análise financeira antiga não foi sincronizada; ela continua neste navegador."));
+            }
+          }
+        }
+      }
       if (!hasRemoteMoto && !motoMigrationStarted) {
         motoMigrationStarted = true;
         try {
