@@ -29,13 +29,27 @@ function daysUntilDay(day: number, today: string) {
   return Math.round((target - base) / 864e5);
 }
 
+async function claimNotif(key: string) {
+  const { error } = await svc.from("notif_log").insert({ key });
+  if (!error) return true;
+  // A chave primária é o mecanismo de exclusão mútua entre execuções concorrentes.
+  if (error.code === "23505") return false;
+  throw new Error("não foi possível reservar a notificação: " + String(error.message ?? error).slice(0, 160));
+}
+async function releaseNotif(key: string) {
+  const { error } = await svc.from("notif_log").delete().eq("key", key);
+  if (error) throw new Error("não foi possível liberar a notificação para nova tentativa");
+}
+
 async function cfg() {
-  const { data } = await svc.from("push_cfg").select("key,value");
+  const { data, error } = await svc.from("push_cfg").select("key,value");
+  if (error) throw new Error("não foi possível carregar a configuração de notificações");
   const o: Record<string, string> = {}; for (const r of data ?? []) o[r.key] = r.value; return o;
 }
 
 async function sendTo(uid: string, payload: { title: string; body: string; url?: string; tag?: string }, C: Record<string, string>) {
-  const { data: subs } = await svc.from("push_subs").select("*").eq("user_id", uid);
+  const { data: subs, error } = await svc.from("push_subs").select("*").eq("user_id", uid);
+  if (error) throw new Error("não foi possível consultar os dispositivos cadastrados");
   let ok = 0, fail = 0; const errs: string[] = [];
   for (const s of subs ?? []) {
     try {
@@ -52,13 +66,20 @@ async function sendTo(uid: string, payload: { title: string; body: string; url?:
 async function events(uid: string, C: Record<string, string>): Promise<any[]> {
   try {
     const r = await fetch(`${URL_}/functions/v1/agenda`, { method: "POST", headers: { "Content-Type": "application/json", "x-cron-secret": C.cron_secret }, body: JSON.stringify({ user_id: uid }) });
-    const j = await r.json(); return Array.isArray(j.events) ? j.events : [];
-  } catch { return []; }
+    if (!r.ok) throw new Error("agenda indisponível (HTTP " + r.status + ")");
+    const j = await r.json();
+    if (!j || !Array.isArray(j.events)) throw new Error("resposta inválida da agenda");
+    return j.events;
+  } catch (e) {
+    throw new Error("não foi possível consultar a agenda: " + String(e).slice(0, 120));
+  }
 }
 
 async function dataFor(uid: string) {
-  const { data: items } = await svc.from("items").select("area,kind,title,date,done").eq("user_id", uid).eq("done", false);
-  const { data: finRows } = await svc.from("fin").select("key,data").eq("user_id", uid).in("key", ["cfg", "prefs", "rotina"]);
+  const { data: items, error: itemsError } = await svc.from("items").select("area,kind,title,date,done").eq("user_id", uid).eq("done", false);
+  if (itemsError) throw new Error("não foi possível consultar as tarefas");
+  const { data: finRows, error: finError } = await svc.from("fin").select("key,data").eq("user_id", uid).in("key", ["cfg", "prefs", "rotina"]);
+  if (finError) throw new Error("não foi possível consultar as configurações pessoais");
   const fincfg = finRows?.find((r) => r.key === "cfg")?.data ?? {}; const prefs = finRows?.find((r) => r.key === "prefs")?.data ?? {};
   const rotina = finRows?.find((r) => r.key === "rotina")?.data ?? null;
   return { items: items ?? [], fincfg, rotina, name: String(prefs.name || "Natália") };
@@ -78,7 +99,8 @@ async function digest(uid: string, C: Record<string, string>) {
   if (tmw.length) lines.push(`Amanhã: ${tmw.slice(0, 2).map((i) => i.title).join(", ")}.`);
   for (const c of (fincfg.cards ?? [])) if (+c.dueDay) { const d = daysUntilDay(+c.dueDay, today); if (d <= 3) lines.push(`Fatura do ${c.name} vence ${inDays(d)}.`); }
   const ym = today.slice(0, 7);
-  const { data: paid } = await svc.from("fintx").select("fixed_id").eq("user_id", uid).eq("month", ym).not("fixed_id", "is", null);
+  const { data: paid, error: paidError } = await svc.from("fintx").select("fixed_id").eq("user_id", uid).eq("month", ym).not("fixed_id", "is", null);
+  if (paidError) throw new Error("não foi possível consultar os pagamentos recorrentes");
   const paidSet = new Set((paid ?? []).map((p) => p.fixed_id));
   for (const f of (fincfg.fixed ?? [])) if (+f.day && f.freq !== "semanal" && !paidSet.has(f.id)) { const d = daysUntilDay(+f.day, today); if (d <= 2 && +f.day >= +today.slice(8)) lines.push(`${f.desc} vence ${inDays(d)}.`); }
   if (!lines.length) return { sent: false, reason: "nada para avisar" };
@@ -95,11 +117,15 @@ async function soon(uid: string, C: Record<string, string>) {
     const [h, m] = String(e.time).split(":").map(Number); const diff = h * 60 + m - nowM;
     if (diff > 0 && diff <= 60) {
       const key = `soon:${uid}:${today}:${e.time}:${String(e.title).slice(0, 40)}`;
-      const { data: seen } = await svc.from("notif_log").select("key").eq("key", key).maybeSingle();
-      if (seen) continue;
-      await svc.from("notif_log").insert({ key });
-      const r = await sendTo(uid, { title: `Daqui a ${diff} min`, body: `${e.time} · ${e.title}${e.location ? "\n" + e.location : ""}`, url: "./", tag: "soon" }, C);
-      out.push({ e: e.title, ...r });
+      if (!(await claimNotif(key))) continue;
+      try {
+        const r = await sendTo(uid, { title: `Daqui a ${diff} min`, body: `${e.time} · ${e.title}${e.location ? "\n" + e.location : ""}`, url: "./", tag: "soon" }, C);
+        if (!r.ok) await releaseNotif(key);
+        out.push({ e: e.title, ...r });
+      } catch (error) {
+        await releaseNotif(key);
+        throw error;
+      }
     }
   }
   return { sent: out.length > 0, out };
@@ -130,10 +156,15 @@ async function rotina(uid: string, C: Record<string, string>) {
     const [h, m] = String(a.hora).split(":").map(Number); const diff = nowM - (h * 60 + m);
     if (diff < 0 || diff > 6) continue;
     const key = `rotina:${uid}:${today}:${a.id}`;
-    const { data: seen } = await svc.from("notif_log").select("key").eq("key", key).maybeSingle(); if (seen) continue;
-    await svc.from("notif_log").insert({ key });
-    const r = await sendTo(uid, { title: fill(a.titulo), body: fill(a.texto), url: "./", tag: "rotina-" + a.id }, C);
-    out.push({ id: a.id, ...r });
+    if (!(await claimNotif(key))) continue;
+    try {
+      const r = await sendTo(uid, { title: fill(a.titulo), body: fill(a.texto), url: "./", tag: "rotina-" + a.id }, C);
+      if (!r.ok) await releaseNotif(key);
+      out.push({ id: a.id, ...r });
+    } catch (error) {
+      await releaseNotif(key);
+      throw error;
+    }
   }
   return { sent: out.length > 0, out, banco };
 }
@@ -143,22 +174,42 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const C = await cfg();
   if (!C.vapid_private) return json({ error: "no_cfg" }, 500);
-  const body = await req.json().catch(() => ({}));
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLength > 32 * 1024) return json({ error: "payload_too_large" }, 413);
+  const rawBody = await req.text();
+  if (rawBody.length > 32 * 1024) return json({ error: "payload_too_large" }, 413);
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(rawBody || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "invalid_body" }, 400);
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
   const mode = String(body.mode ?? "");
   const cronH = req.headers.get("x-cron-secret");
+  if (cronH && !["digest", "soon", "rotina"].includes(mode)) return json({ error: "mode" }, 400);
+  if (!cronH && !["test", "digest_now"].includes(mode)) return json({ error: "mode" }, 400);
 
   if (cronH) {
     if (cronH !== C.cron_secret) return json({ error: "forbidden" }, 403);
-    const { data: users } = await svc.from("push_subs").select("user_id");
+    const { data: users, error: usersError } = await svc.from("push_subs").select("user_id");
+    if (usersError) return json({ error: "subscriptions_unavailable" }, 500);
     const ids = [...new Set((users ?? []).map((u) => u.user_id))];
     const res: any[] = [];
     for (const uid of ids) {
       try {
         if (mode === "digest") {
           const key = `digest:${uid}:${spDay(Date.now())}`;
-          const { data: seen } = await svc.from("notif_log").select("key").eq("key", key).maybeSingle();
-          if (seen) { res.push({ uid, skipped: "já enviado hoje" }); continue; }
-          const r = await digest(uid, C); if (r.sent) await svc.from("notif_log").insert({ key }); res.push({ uid, ...r });
+          if (!(await claimNotif(key))) { res.push({ uid, skipped: "já enviado ou em processamento hoje" }); continue; }
+          try {
+            const r = await digest(uid, C);
+            if (!r.sent || !("ok" in r) || r.ok <= 0) await releaseNotif(key);
+            res.push({ uid, ...r });
+          } catch (error) {
+            await releaseNotif(key);
+            throw error;
+          }
         } else if (mode === "soon") res.push({ uid, ...(await soon(uid, C)) });
         else if (mode === "rotina") res.push({ uid, ...(await rotina(uid, C)) });
       } catch (e) { res.push({ uid, error: String(e).slice(0, 120) }); }
@@ -172,7 +223,7 @@ Deno.serve(async (req: Request) => {
   if (!u.user || (u.user.email ?? "").toLowerCase() !== ALLOWED) return json({ error: "forbidden" }, 403);
   if (mode === "test") {
     const r = await sendTo(u.user.id, { title: "ÍRIS", body: "Teste: os avisos estão funcionando neste aparelho.", url: "./", tag: "test" }, C);
-    return json({ ok: r.ok > 0, ...r });
+    return json({ ...r, ok: r.ok > 0 });
   }
   if (mode === "digest_now") { const r = await digest(u.user.id, C); return json({ ok: true, ...r }); }
   return json({ error: "mode" }, 400);

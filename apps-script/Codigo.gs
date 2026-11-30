@@ -34,7 +34,7 @@ function sincronizar() {
   [lerGmail_, lerAgenda_, lerDrive_].forEach(function (ler) {
     try { eventos = eventos.concat(ler()); } catch (e) { erros.push(ler.name.replace(/_$/, '') + ': ' + String(e.message || e).slice(0, 120)); }
   });
-  var corpo = { token: token, events: eventos };
+  var corpo = { token: token, events: eventos, avisos: erros };
   if (!eventos.length && erros.length) corpo.erro = erros.join(' | ');
   var r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify(corpo), muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) throw new Error('A ÍRIS respondeu ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));

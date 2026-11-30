@@ -26,8 +26,8 @@
       case "concluir_item": return `Concluir "${short(itemTitle(a.id), 80)}"`;
       case "definir_foco": return `Trocar o foco de hoje (${(a.ids || []).length} itens)`;
       case "adicionar_etapas": return `Acrescentar ${(a.etapas || []).length} etapas em "${short(itemTitle(a.id), 60)}"`;
-      case "registrar_lancamento": return `Registrar ${a.tipo === "entrada" ? "entrada" : "gasto"} de ${a.valor}: ${short(a.descricao, 60)}`;
-      case "criar_evento": return `Criar "${short(a.titulo, 80)}" no Google Agenda em ${a.data}${a.inicio ? " às " + a.inicio : ""}`;
+      case "registrar_lancamento": return `Registrar ${a.tipo === "entrada" ? "entrada" : "gasto"} de ${short(a.valor, 30)}: ${short(a.descricao, 60)}`;
+      case "criar_evento": return `Criar "${short(a.titulo, 80)}" no Google Agenda em ${a.data}${a.inicio ? " às " + a.inicio + (a.fim ? "–" + a.fim : "") : " (dia inteiro)"}${a.local ? " · " + short(a.local, 60) : ""}`;
       default: return `Executar ${name}`;
     }
   }
@@ -46,11 +46,16 @@
   }
 
   /* uma sessão por conversa com a IA */
-  function session(origin) { return { origin: origin || "conversa", tainted: false }; }
+  function session(origin) { return { origin: origin || "conversa", tainted: !!store.get("iris.chatTainted", false) }; }
+  function resetConversation() { try { store.set("iris.chatTainted", false); } catch {} }
 
   async function run(tool, args, ctx, opts) {
     const level = POLICY[tool.name] || "nova";
-    if (level === "fonte") { ctx.tainted = true; return tool.execute(args, opts); }
+    if (level === "fonte") {
+      ctx.tainted = true;
+      try { store.set("iris.chatTainted", true); } catch {}
+      return tool.execute(args, opts);
+    }
     if (level === "livre") return tool.execute(args, opts);
     const reason = level === "nova" ? "Ação sem regra definida: toda ação nova passa por você."
       : ctx.tainted ? "O pedido surgiu depois de a ÍRIS ler conteúdo de fora (e-mail, agenda ou casa)." : "";
@@ -65,39 +70,67 @@
 
   async function list() {
     const pend = await sb().from("proposals").select("*").eq("status", "pendente").order("created_at", { ascending: false });
+    if (pend.error) throw new Error("não foi possível carregar as propostas pendentes");
     const done = await sb().from("proposals").select("*").neq("status", "pendente").order("created_at", { ascending: false }).limit(15);
+    if (done.error) throw new Error("não foi possível carregar as decisões recentes");
     return { pending: pend.data || [], recent: done.data || [] };
   }
   async function count() {
-    try { const { count: n } = await sb().from("proposals").select("id", { count: "exact", head: true }).eq("status", "pendente"); return n || 0; } catch { return 0; }
+    try {
+      const { count: n, error } = await sb().from("proposals").select("id", { count: "exact", head: true }).eq("status", "pendente");
+      if (error) return null;
+      return n || 0;
+    } catch { return null; }
   }
   async function decide(p, approve) {
+    if (!p || !p.id) throw new Error("proposta inválida");
     const now = new Date().toISOString();
+    /* compare-and-set: uma proposta pendente só pode ser decidida uma vez,
+       inclusive quando há duas abas/dispositivos abertos. */
+    const next = approve ? "aprovada" : "recusada";
+    const { data: claimed, error: claimError } = await sb().from("proposals")
+      .update({ status: next, decided_at: now })
+      .eq("id", p.id).eq("status", "pendente")
+      .select("id").maybeSingle();
+    if (claimError) throw claimError;
+    if (!claimed) return { ok: false, alreadyDecided: true, error: "Esta proposta já foi decidida ou não está mais pendente." };
     if (!approve) {
-      await sb().from("proposals").update({ status: "recusada", decided_at: now }).eq("id", p.id);
       await audit("natalia", "recusou", p.id, { title: p.title });
       return { ok: true };
     }
-    await sb().from("proposals").update({ status: "aprovada", decided_at: now }).eq("id", p.id);
     await audit("natalia", "aprovou", p.id, { title: p.title });
     const tool = (typeof TOOLS !== "undefined" ? TOOLS : []).find(t => t.name === p.kind);
+    let result;
     try {
       if (!tool) throw new Error("ação não disponível nesta versão da ÍRIS");
-      const result = await tool.execute(p.payload || {}, { preapproved: true });
-      await sb().from("proposals").update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} }).eq("id", p.id);
-      await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
-      return { ok: true, result };
+      result = await tool.execute(p.payload || {}, { preapproved: true });
     } catch (e) {
       const msg = String((e && (e.message || e.code)) || e || "falhou");
-      await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id);
+      try {
+        await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id).eq("status", "aprovada");
+      } catch {}
       await audit("sistema", "falhou:" + p.kind, p.id, { erro: msg });
       return { ok: false, error: msg };
     }
+    // A ação já aconteceu. Se só o registro falhar, nunca a classifique como falha
+    // executável novamente: isso poderia induzir a usuária a repetir um efeito externo.
+    const { error: saveError } = await sb().from("proposals")
+      .update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} })
+      .eq("id", p.id).eq("status", "aprovada");
+    if (saveError) {
+      const msg = "A ação foi executada, mas não consegui confirmar o registro no histórico. Confira o destino antes de tentar novamente.";
+      await sb().from("proposals").update({ status: "incerta", executed_at: new Date().toISOString(), result: { aviso: msg } }).eq("id", p.id).eq("status", "aprovada");
+      await audit("sistema", "registro_incerto:" + p.kind, p.id, { erro: String(saveError.message || saveError).slice(0, 180) });
+      return { ok: false, uncertain: true, error: msg, result };
+    }
+    await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
+    return { ok: true, result };
   }
   async function history(limit) {
-    const { data } = await sb().from("audit_log").select("*").order("at", { ascending: false }).limit(limit || 20);
+    const { data, error } = await sb().from("audit_log").select("*").order("at", { ascending: false }).limit(limit || 20);
+    if (error) throw new Error("não foi possível carregar o histórico de atividades");
     return data || [];
   }
 
-  window.irisPermissions = { POLICY, session, run, propose, list, count, decide, history, audit, describe };
+  window.irisPermissions = { POLICY, session, run, propose, list, count, decide, history, audit, describe, resetConversation };
 })();

@@ -99,7 +99,7 @@ function conectoresCard(cons){
     const counts = st && st.last_counts ? Object.entries(st.last_counts).map(([k, n]) => `${n} de ${FONTE_LABEL[k] || k}`).join(", ") : "";
     const estado = !st ? "Ainda não configurado." :
       st.status === "erro" ? `Com erro ${tempoDesde(st.last_sync_at)}: ${st.last_error || "sem detalhe"}` :
-      st.status === "ok" ? `Sincronizado ${tempoDesde(st.last_sync_at)}${counts ? " · " + counts : ""}` :
+      st.status === "ok" ? `Sincronizado ${tempoDesde(st.last_sync_at)}${counts ? " · " + counts : ""}${st.last_error ? " · Avisos: " + st.last_error : ""}` :
       st.status === "pausado" ? "Pausado." : "Esperando a primeira sincronização.";
     const atrasado = st && st.status === "ok" && st.last_sync_at && Date.now() - new Date(st.last_sync_at).getTime() > 2 * 3600e3;
     ul.append(h("li",{class:"item ap"},

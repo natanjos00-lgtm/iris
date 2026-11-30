@@ -29,23 +29,31 @@ function extra(source: string, d: Record<string, unknown>) {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  try {
+    const raw = await req.arrayBuffer();
+    if (raw.byteLength > 2 * 1024 * 1024) return json({ error: "too_large" }, 413);
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch { return json({ error: "bad_json" }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_body" }, 400);
   const token = String(body?.token ?? "");
   if (token.length < 30 || token.length > 200) return json({ error: "forbidden" }, 403);
-  const { data: con } = await svc.from("connectors").select("id,user_id,status").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data: con, error: connectorError } = await svc.from("connectors").select("id,user_id,status").eq("token_hash", await sha256(token)).maybeSingle();
+  if (connectorError) return json({ error: "connector_lookup_failed" }, 500);
   if (!con) return json({ error: "forbidden" }, 403);
   if (con.status === "pausado") return json({ ok: true, pausado: true, recebidos: 0 });
 
   const now = new Date().toISOString();
   if (body.erro) {
-    await svc.from("connectors").update({ status: "erro", last_error: cut(body.erro, 300), last_sync_at: now }).eq("id", con.id);
+    const { error } = await svc.from("connectors").update({ status: "erro", last_error: cut(body.erro, 300), last_sync_at: now }).eq("id", con.id);
+    if (error) return json({ error: "connector_update_failed" }, 500);
     return json({ ok: true, registrado: "erro" });
   }
 
   const events = Array.isArray(body.events) ? body.events.slice(0, 200) : [];
   const rows = [];
   for (const e of events) {
-    const source = String(e?.source ?? "");
+    if (!e || typeof e !== "object" || Array.isArray(e)) continue;
+    const source = String(e.source ?? "");
     if (!SOURCES[source]) continue;
     const external_id = cut(e.external_id, 200);
     if (!external_id) continue;
@@ -65,6 +73,11 @@ Deno.serve(async (req: Request) => {
   }
   const counts: Record<string, number> = {};
   for (const r of rows) counts[r.source] = (counts[r.source] ?? 0) + 1;
-  await svc.from("connectors").update({ status: "ok", last_error: null, last_sync_at: now, last_counts: counts }).eq("id", con.id);
-  return json({ ok: true, recebidos: rows.length });
+  const warnings = Array.isArray(body.avisos) ? body.avisos.slice(0, 6).map((x: unknown) => cut(x, 180)).filter(Boolean) : [];
+  const { error: syncError } = await svc.from("connectors").update({
+    status: "ok", last_error: warnings.length ? warnings.join(" | ").slice(0, 300) : null,
+    last_sync_at: now, last_counts: counts
+  }).eq("id", con.id);
+  if (syncError) return json({ error: "connector_update_failed" }, 500);
+  return json({ ok: true, recebidos: rows.length, avisos: warnings.length });
 });

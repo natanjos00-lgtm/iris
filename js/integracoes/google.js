@@ -97,8 +97,12 @@ function openCalDialog(pre){
     if (!allDay && (!start || !end || end <= start)) { err.hidden = false; err.textContent = "O horário de término precisa ser depois do início."; return; }
     $("evGo").disabled = true; $("evGo").textContent = "Criando…";
     try { await createEvent({ title, date, start, end, allDay, location:$("evL").value.trim(), itemId:pre.itemId });
-      if (pre.itemId) await updateItem(pre.itemId, { onCal:true, date });
-      close(); toast("Evento criado no Google Agenda."); }
+      let linked = true;
+      if (pre.itemId) linked = await updateItem(pre.itemId, { onCal:true, date });
+      close();
+      toast(linked
+        ? "Evento criado no Google Agenda."
+        : "O evento foi criado na agenda, mas não consegui atualizar a tarefa na ÍRIS. Confira a conexão."); }
     catch (x) { if (x && x.code === "redirect") { $("evGo").textContent = "Abrindo o Google…"; return; }
       err.hidden = false; err.textContent = x.code === "no_client" || x.code === "no_gis" ? "O Google não carregou. Recarregue a página e tente de novo." : x.code === "popup_closed" || x.code === "access_denied" ? "A permissão do Google Agenda não foi dada." : x.code === "popup_failed_to_open" ? "O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo." : x.code === "cal_api" ? "A API do Google Agenda não está ligada no Google Cloud (Ativar em APIs e serviços)." : x.code === "cal_scope" ? "Faltou a permissão de criar eventos. Toque em Criar evento de novo e aceite no Google." : x.code === "http_403" ? "O Google Agenda recusou" + (x.detail ? ": " + x.detail : ". Confira a API do Google Agenda no Google Cloud.") : x.code === "http_401" ? "A permissão expirou. Tente de novo." : x.code === "approval_required" ? "O claude.ai precisa da sua permissão para criar eventos. Tente de novo e permita." : x.code === "server_unavailable" || x.code === "upstream_error" ? "A agenda não confirmou. Confira no Google Agenda antes de tentar de novo, para não duplicar." : calErr(x.code) + (x && x.code ? " (código: " + x.code + ")" : "");
       $("evGo").disabled = false; $("evGo").textContent = "Criar evento"; }
@@ -167,7 +171,7 @@ const IS_STANDALONE = (window.matchMedia && matchMedia("(display-mode: standalon
 let gHintVal; gHint().then(v => { gHintVal = v; });
 function gRedirect(pending){
   const cid = window.IRIS_CONFIG && window.IRIS_CONFIG.GOOGLE_CLIENT_ID;
-  const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   try { localStorage.setItem("iris.gstate", state); localStorage.removeItem("iris.gerr"); localStorage.setItem("iris.gpending", JSON.stringify(pending || {})); } catch {}
   const q = { client_id:cid, redirect_uri:new URL("oauth.html", location.href).href, response_type:"token", scope:G_SCOPE, include_granted_scopes:"true", state };
   if (gHintVal) q.login_hint = gHintVal;
@@ -182,8 +186,11 @@ async function resumeGoogle(){
   store.set("iris.g_gmail", true);
   loadGmail(false);
   if (pend.kind === "event" && pend.ev) {
-    try { await createEvent(pend.ev); if (pend.ev.itemId) await updateItem(pend.ev.itemId, { onCal:true, date:pend.ev.date }); toast("Evento criado no Google Agenda."); }
-    catch (x) { toast("Não consegui criar o evento (código: " + ((x && x.code) || "erro") + ")."); }
+    try {
+      await createEvent(pend.ev);
+      const linked = !pend.ev.itemId || await updateItem(pend.ev.itemId, { onCal:true, date:pend.ev.date });
+      toast(linked ? "Evento criado no Google Agenda." : "Evento criado, mas a tarefa não foi atualizada na ÍRIS. Confira a conexão.");
+    } catch (x) { toast("Não consegui criar o evento (código: " + ((x && x.code) || "erro") + ")."); }
   }
 }
 function gForget(){ gToks.all = null; try { localStorage.removeItem("iris.gtok"); } catch {} }

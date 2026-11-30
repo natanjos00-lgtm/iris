@@ -1,0 +1,76 @@
+name: Validar ÍRIS
+
+on:
+  push:
+    branches:
+      - main
+      - fix/moto-local-to-remote-migration
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  javascript-syntax:
+    name: Sintaxe JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar scripts da aplicação
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "Verificando $file"
+            node --check "$file"
+          done < <(find js -type f -name '*.js' ! -path 'js/vendor/*' -print0)
+          node --check adapter.js
+          node --check config.js
+          echo "Verificando conector do Google Apps Script"
+          node --check < apps-script/Codigo.gs
+          echo "Verificando referências locais e scripts embutidos do HTML"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const vm = require("node:vm");
+          const html = fs.readFileSync("index.html", "utf8");
+          for (const match of html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/g)) {
+            const raw = match[1];
+            if (raw.startsWith("http:") || raw.startsWith("https:") || raw.startsWith("//") || /^(?:#|data:|javascript:)/i.test(raw)) continue;
+            const local = decodeURIComponent(raw.split(/[?#]/, 1)[0]).replace(/^\.\//, "");
+            if (local && !fs.existsSync(path.resolve(local))) throw new Error("Referência local inexistente: " + raw);
+          }
+          let n = 0;
+          for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+            if (/\bsrc\s*=/.test(match[1]) || !match[2].trim()) continue;
+            new vm.Script(match[2], { filename: "index.html:inline-script-" + (++n) });
+          }
+          console.log("Referências locais e " + n + " script(s) embutido(s) válidos.");
+          NODE
+      - name: Testes automatizados de privacidade
+        run: node --test tests/*.test.cjs
+
+  edge-functions:
+    name: Verificar funções Supabase
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verificar TypeScript das funções
+        run: |
+          set -euo pipefail
+          for file in supabase/functions/*/index.ts; do
+            echo "Verificando $file"
+            deno check "$file"
+          done

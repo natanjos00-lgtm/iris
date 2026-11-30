@@ -47,18 +47,42 @@ const TOOLS = [
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(i.data||"")) ? String(i.data) : null;
       const id = await addItem({ kind, area:KIND_AREA[kind], title:String(i.titulo), date }); if (!id) throw new Error("não salvou"); return { id }; } },
   { name:"concluir_item", description:"Marca um item pendente como concluído pelo id.", inputSchema:{ type:"object", properties:{ id:{type:"string"} }, required:["id"] },
-    async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado"); await updateItem(it.id, { done:true, doneAt:new Date().toISOString(), focus:false }); return { ok:true }; } },
+    async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado"); const ok = await updateItem(it.id, { done:true, doneAt:new Date().toISOString(), focus:false }); if (!ok) throw new Error("não consegui salvar a conclusão do item"); return { ok:true }; } },
   { name:"definir_foco", description:"Define o foco de hoje: até 3 ids de itens pendentes. Substitui o foco atual.", inputSchema:{ type:"object", properties:{ ids:{type:"array", items:{type:"string"}} }, required:["ids"] },
-    async execute(i){ const ids = (Array.isArray(i.ids) ? i.ids : []).map(String).slice(0,3);
-      for (const it of items.filter(x => x.focus && !ids.includes(x.id))) await updateItem(it.id, { focus:false });
-      for (const id of ids) if (items.find(x => x.id === id)) await updateItem(id, { focus:true }); return { ok:true }; } },
+    async execute(i){
+      const ids = [...new Set((Array.isArray(i.ids) ? i.ids : []).map(String))].slice(0,3);
+      const selected = ids.map(id => items.find(x => x.id === id && !x.done)).filter(Boolean);
+      if (selected.length !== ids.length) throw new Error("um ou mais itens do foco não estão disponíveis ou já foram concluídos");
+      const changes = [...items.filter(x => x.focus && !x.done && !ids.includes(x.id)).map(x => [x.id, false]), ...selected.map(x => [x.id, true])];
+      const applied = [];
+      for (const [id, focus] of changes) {
+        const previous = items.find(x => x.id === id);
+        const oldFocus = !!(previous && previous.focus);
+        if (!(await updateItem(id, { focus }))) {
+          for (const [rollbackId, priorFocus] of applied.reverse()) await updateItem(rollbackId, { focus:priorFocus });
+          throw new Error("não consegui salvar o foco completo; tente novamente");
+        }
+        applied.push([id, oldFocus]);
+      }
+      return { ok:true };
+    } },
   { name:"criar_evento", description:"Cria um evento no Google Agenda depois que ela confirma na tela. data AAAA-MM-DD; inicio e fim HH:MM (omita para dia inteiro). Retorna se foi criado.",
     inputSchema:{ type:"object", properties:{ titulo:{type:"string"}, data:{type:"string"}, inicio:{type:"string"}, fim:{type:"string"}, local:{type:"string"} }, required:["titulo","data"] },
     async execute(i, ctx){
-      const date = String(i.data).slice(0,10); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("data inválida");
-      const tm = x => /^\d{2}:\d{2}$/.test(String(x||"")) ? String(x) : null;
-      const start = tm(i.inicio), end = tm(i.fim) || (start ? `${String(Math.min(23, +start.slice(0,2)+1)).padStart(2,"0")}:${start.slice(3)}` : null);
-      const allDay = !start; const title = String(i.titulo).slice(0,200);
+      const date = String(i.data || "").slice(0,10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error("data inválida");
+      const tm = x => {
+        if (x == null || x === "") return null;
+        const m = /^(\d{2}):(\d{2})$/.exec(String(x));
+        if (!m || +m[1] > 23 || +m[2] > 59) throw new Error("horário inválido");
+        return String(x);
+      };
+      const start = tm(i.inicio), suppliedEnd = tm(i.fim);
+      if (!start && suppliedEnd) throw new Error("informe o horário de início também");
+      const end = suppliedEnd || (start ? `${String(Math.min(23, +start.slice(0,2)+1)).padStart(2,"0")}:${start.slice(3)}` : null);
+      if (start && end && end <= start) throw new Error("o horário de término precisa ser depois do início");
+      const allDay = !start; const title = String(i.titulo || "").trim().slice(0,200);
+      if (!title) throw new Error("informe o título do evento");
       const ok = ctx && ctx.preapproved ? true : await askConfirm(`Criar "${title}" no Google Agenda, ${prettyDay(date)}${allDay ? ", dia inteiro" : `, das ${start} às ${end}`}${i.local ? ", em " + String(i.local).slice(0,100) : ""}?`);
       if (!ok) return { criado:false, motivo:"Ela preferiu não criar agora." };
       await createEvent({ title, date, start, end, allDay, location:i.local }); return { criado:true }; } },
@@ -76,14 +100,26 @@ const TOOLS = [
     execute(){ return finSummary(); } },
   { name:"registrar_lancamento", description:"Registra um gasto ou entrada. tipo: saida|entrada. forma: pix|debito|credito|dinheiro|boleto. Categorias de gasto: Moradia, Contas da casa, Mercado, Alimentação fora, Delivery, Transporte, Saúde, Educação, Beleza e cuidado, Lazer, Compras, Enxoval (itens para a casa nova), Assinaturas, Presentes, Outros. data AAAA-MM-DD (padrão hoje). parcelas só para crédito.",
     inputSchema:{ type:"object", properties:{ tipo:{type:"string"}, valor:{type:"string", description:"valor em reais, como 42,50; pode ser um marcador como [VALOR_1]"}, descricao:{type:"string"}, categoria:{type:"string"}, forma:{type:"string"}, data:{type:"string"}, parcelas:{type:"number"}, cartao:{type:"string"} }, required:["tipo","valor","descricao"] },
-    async execute(i){ const type = i.tipo === "entrada" ? "entrada" : "saida"; const method = METHODS[i.forma] ? i.forma : "pix"; const n = method === "credito" ? Math.max(1, Math.min(48, Math.round(+i.parcelas || 1))) : 1;
+    async execute(i){
+      if (i.tipo !== "entrada" && i.tipo !== "saida") throw new Error("tipo de lançamento inválido");
+      const type = i.tipo;
+      const method = i.forma == null || i.forma === "" ? "pix" : i.forma;
+      if (!METHODS[method]) throw new Error("forma de pagamento inválida");
+      const rawAmount = window.irisPrivacy ? irisPrivacy.toNumber(i.valor) : Number(i.valor);
+      if (!Number.isFinite(rawAmount) || rawAmount <= 0) throw new Error("informe um valor positivo e válido");
+      const n = method === "credito" ? (i.parcelas == null || i.parcelas === "" ? 1 : Number(i.parcelas)) : 1;
+      if (!Number.isInteger(n) || n < 1 || n > 48) throw new Error("o número de parcelas precisa estar entre 1 e 48");
       const cat = type === "entrada" ? (INCATS.includes(i.categoria) ? i.categoria : "Outras entradas") : (CATS.includes(i.categoria) ? i.categoria : "Outros");
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(i.data||"")) ? String(i.data) : today();
-      const id = await txAdd({ type, amount:(window.irisPrivacy ? irisPrivacy.toNumber(i.valor) : (+i.valor||0))/n, desc:String(i.descricao), cat, method, card: method === "credito" ? (String(i.cartao||"") || ((fincfg.cards||[])[0]||{}).name || null) : null, date, inst: n > 1 ? { k:1, n } : null });
-      if (!id) throw new Error("não salvou"); return { ok:true, id }; } },
+      const date = i.data == null || i.data === "" ? today() : String(i.data);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error("data inválida");
+      const desc = String(i.descricao || "").trim();
+      if (!desc) throw new Error("informe a descrição do lançamento");
+      const id = await txAdd({ type, amount:rawAmount/n, desc, cat, method, card: method === "credito" ? (String(i.cartao||"") || ((fincfg.cards||[])[0]||{}).name || null) : null, date, inst: n > 1 ? { k:1, n } : null });
+      if (!id) throw new Error("não salvou"); return { ok:true, id };
+    } },
   { name:"adicionar_etapas", description:"Acrescenta etapas (lista de textos curtos) a um objetivo, projeto, atividade ou prova, pelo id.", inputSchema:{ type:"object", properties:{ id:{type:"string"}, etapas:{type:"array", items:{type:"string"}} }, required:["id","etapas"] },
     async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado");
-      const ns = [...(it.steps||[]), ...(Array.isArray(i.etapas)?i.etapas:[]).slice(0,8).map(t => ({ t:String(t).slice(0,140), done:false }))]; await updateItem(it.id, { steps: ns }); return { ok:true }; } }
+      const ns = [...(it.steps||[]), ...(Array.isArray(i.etapas)?i.etapas:[]).slice(0,8).map(t => ({ t:String(t).slice(0,140), done:false }))]; if (!(await updateItem(it.id, { steps: ns }))) throw new Error("não consegui salvar as etapas"); return { ok:true }; } }
 ];
 
 /* ---------- ÍRIS: conversa ---------- */
@@ -91,16 +127,33 @@ const TOOLS = [
 const log = $("log"); let ctl = null, busy = false;
 const CHAT_MAX = 40;
 let chatMsgs = [], chatAt = 0;
-try { const c = store.get("iris.chat", null); if (c && Array.isArray(c.msgs)) { chatMsgs = c.msgs; chatAt = +c.at || 0; } } catch {}
+try {
+  const saved = store.get("iris.chat", null);
+  if (saved && Array.isArray(saved.msgs)) {
+    chatMsgs = saved.msgs.slice(-CHAT_MAX);
+    chatAt = +saved.at || 0;
+    // Recupera a proteção junto com a conversa legada, mesmo se a chave separada não existir.
+    if (saved.tainted) store.set("iris.chatTainted", true);
+  }
+} catch {}
 function chatTurns(){ const L = chatMsgs.slice(-20).filter(m => m.k === "me" || m.k === "ai").map(m => ({ role: m.k === "me" ? "user" : "assistant", content: m.t })); while (L[0] && L[0].role !== "user") L.shift(); return L; }
 function chatSave(){
-  chatMsgs = chatMsgs.slice(-CHAT_MAX); chatAt = Date.now(); const doc = { at: chatAt, msgs: chatMsgs };
+  chatMsgs = chatMsgs.slice(-CHAT_MAX); chatAt = Date.now(); const doc = { at: chatAt, msgs: chatMsgs, tainted: !!store.get("iris.chatTainted", false) };
   try { store.set("iris.chat", doc); } catch {}
   clearTimeout(chatSave.t); chatSave.t = setTimeout(() => { if (finMeta) finMeta.doc("chat").set(JSON.parse(JSON.stringify(doc))).catch(() => {}); }, 600);
 }
 function chatRemote(doc){ // chegou de outro aparelho
   if (!doc || !Array.isArray(doc.msgs) || !(+doc.at > chatAt) || busy) return;
-  chatMsgs = doc.msgs.slice(-CHAT_MAX); chatAt = +doc.at; try { store.set("iris.chat", { at: chatAt, msgs: chatMsgs }); } catch {} renderChat();
+  const incoming = doc.msgs.slice(-CHAT_MAX);
+  // A contaminação não pode desaparecer por uma cópia antiga/limpa da mesma conversa.
+  // Uma conversa explicitamente limpa (sem mensagens) pode iniciar um novo estado.
+  const tainted = incoming.length ? (!!store.get("iris.chatTainted", false) || !!doc.tainted) : false;
+  chatMsgs = incoming; chatAt = +doc.at;
+  try {
+    store.set("iris.chat", { at: chatAt, msgs: chatMsgs, tainted });
+    store.set("iris.chatTainted", tainted);
+  } catch {}
+  renderChat();
 }
 function addMsg(kind, text){ const t = h("div",{class:"txt"}, text); log.append(h("div",{class:"msg "+kind}, h("div",{class:"who"}, kind==="ai"?"ÍRIS":kind==="me"?"Você":"Aviso"), t)); log.scrollTop = log.scrollHeight; return t; }
 function renderChat(){
@@ -111,7 +164,7 @@ function renderChat(){
 function hello(){ if (!busy) renderChat(); }
 hello();
 $("prefsBtn").onclick = openPrefs; $("prefsSide").onclick = openPrefs;
-$("clearBtn").onclick = () => { ctl?.abort(); chatMsgs = []; chatSave(); renderChat(); };
+$("clearBtn").onclick = () => { ctl?.abort(); chatMsgs = []; if (window.irisPermissions) window.irisPermissions.resetConversation(); chatSave(); renderChat(); };
 function setBusy(b){ busy = b; $("sendBtn").disabled = b; $("stopBtn").hidden = !b; $("minicore").classList.toggle("thinking", b); $("irisState").textContent = b ? "Pensando com você…" : "À disposição"; document.querySelectorAll(".proto").forEach(x => x.disabled = b); }
 $("stopBtn").onclick = () => { ctl?.abort(); stopSpeaking(); };
 

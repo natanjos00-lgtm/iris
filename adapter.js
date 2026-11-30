@@ -57,7 +57,15 @@
     fintx: { table: "fintx",
       toRow: { id:"id", type:"type", amount:"amount", desc:"descr", cat:"cat", method:"method", card:"card", date:"date", month:"month", fixedId:"fixed_id", inst:"inst", createdAt:"created_at" } }
   };
-  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === "x" ? r : (r&3|8)).toString(16); }));
+  const uuid = () => {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") throw new Error("gerador criptográfico indisponível");
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join("-");
+  };
   const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
   function docToRow(spec, doc) {
@@ -105,18 +113,34 @@
         },
         async update(patch) {
           const uid = await userId;
-          if (name === "fin") { const cur = await sb.from("fin").select("data").eq("user_id", uid).eq("key", key).maybeSingle(); const { error } = await sb.from("fin").upsert({ user_id: uid, key, data: Object.assign({}, cur.data && cur.data.data, patch) }); if (error) throw error; }
-          else {
+          if (name === "fin") {
+            const cur = await sb.from("fin").select("data").eq("user_id", uid).eq("key", key).maybeSingle();
+            if (cur.error) throw cur.error;
+            if (!cur.data) throw new Error("registro financeiro não encontrado");
+            const { data, error } = await sb.from("fin")
+              .update({ data:Object.assign({}, cur.data.data, patch), updated_at:new Date().toISOString() })
+              .eq("user_id", uid).eq("key", key).select("key").maybeSingle();
+            if (error) throw error;
+            if (!data) throw new Error("registro financeiro não encontrado para atualização");
+          } else {
             const spec = SPECS[name]; const row = {}; const extra = {};
             for (const [k, v] of Object.entries(patch)) { if (k === "id") continue; if (spec.toRow[k]) row[spec.toRow[k]] = v === undefined ? null : v; else extra[k] = v; }
-            if (Object.keys(extra).length) { const cur = await sb.from(spec.table).select("extra").eq("id", key).maybeSingle(); row.extra = Object.assign({}, cur.data && cur.data.extra, extra); }
-            const { error } = await sb.from(spec.table).update(row).eq("id", key); if (error) throw error;
+            if (Object.keys(extra).length) {
+              const cur = await sb.from(spec.table).select("extra").eq("user_id", uid).eq("id", key).maybeSingle();
+              if (cur.error) throw cur.error;
+              if (!cur.data) throw new Error("registro não encontrado");
+              row.extra = Object.assign({}, cur.data.extra, extra);
+            }
+            const { data, error } = await sb.from(spec.table).update(row)
+              .eq("user_id", uid).eq("id", key).select("id").maybeSingle();
+            if (error) throw error;
+            if (!data) throw new Error("registro não encontrado para atualização");
           }
           await notify();
         },
         async delete() {
           const uid = await userId;
-          const q = name === "fin" ? sb.from("fin").delete().eq("user_id", uid).eq("key", key) : sb.from(SPECS[name].table).delete().eq("id", key);
+          const q = name === "fin" ? sb.from("fin").delete().eq("user_id", uid).eq("key", key) : sb.from(SPECS[name].table).delete().eq("user_id", uid).eq("id", key);
           const { error } = await q; if (error) throw error; await notify();
         }
       };
@@ -125,8 +149,46 @@
     function onSnapshot(ok, fail) {
       const l = { async run() { try { ok(snapOf(await fetchAll())); } catch (e) { if (fail) fail(e); } } };
       listeners.add(l); l.run();
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) l.run(); });
-      return () => listeners.delete(l);
+      let channel = null, connecting = false, active = true, retryTimer = null;
+      async function connectRealtime() {
+        if (!active || channel || connecting) return;
+        connecting = true;
+        try {
+          const uid = await userId;
+          if (!active) return;
+          const ch = sb.channel("iris-" + name + "-" + uid + "-" + uuid());
+          channel = ch;
+          ch.on("postgres_changes", { event:"*", schema:"public", table:name, filter:"user_id=eq." + uid }, () => {
+            if (active) l.run();
+          }).subscribe(status => {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              if (channel === ch) channel = null;
+              /* Remove o canal encerrado antes de tentar novamente, evitando
+                 acumular inscrições zumbis após quedas repetidas de conexão. */
+              try { Promise.resolve(sb.removeChannel(ch)).catch(() => {}); } catch {}
+              if (active && !document.hidden && retryTimer === null) {
+                retryTimer = setTimeout(() => { retryTimer = null; connectRealtime(); }, 3000);
+              }
+            }
+          });
+        } catch {
+          channel = null;
+          if (active && !document.hidden && retryTimer === null) {
+            retryTimer = setTimeout(() => { retryTimer = null; connectRealtime(); }, 3000);
+          }
+        } finally { connecting = false; }
+      }
+      const onVisible = () => {
+        if (!document.hidden) { l.run(); connectRealtime(); }
+      };
+      document.addEventListener("visibilitychange", onVisible);
+      connectRealtime();
+      return () => {
+        active = false; listeners.delete(l);
+        document.removeEventListener("visibilitychange", onVisible);
+        if (retryTimer !== null) clearTimeout(retryTimer);
+        if (channel) { sb.removeChannel(channel); channel = null; }
+      };
     }
     return { doc, onSnapshot };
   }
@@ -158,10 +220,21 @@
   /* Toda chamada à IA passa pela privacidade: CPF, cartões e valores saem como marcadores e voltam reais só na tela. */
   const priv = () => (window.irisPrivacy ? window.irisPrivacy.session() : { maskContents: c => c, maskDeep: v => v, unmask: t => t, unmaskDeep: v => v, mask: t => t });
   const sample = async (messages, opts = {}) => {
+    /* A proteção de dados é obrigatória mesmo em conversas sem ferramentas:
+       se o módulo de privacidade falhar, não enviar conteúdo sem mascaramento. */
+    if (!window.irisPrivacy) {
+      throw { code: "privacy_unavailable", message: "A proteção de privacidade não está disponível. Nenhum conteúdo foi enviado." };
+    }
     const P = priv();
-    const G = window.irisPermissions ? window.irisPermissions.session(opts.origin) : null;
-    const contents = P.maskContents(toContents(messages));
     const tools = Array.isArray(opts.tools) && opts.tools.length ? opts.tools : null;
+    /* Segurança fail-closed: nunca executar ferramentas se o módulo de permissões
+       não estiver disponível. O script é carregado antes do adaptador no index.html;
+       esta verificação protege contra falha parcial de carregamento. */
+    if (tools && !window.irisPermissions) {
+      throw { code: "permissions_unavailable", message: "O sistema de permissões não está disponível. Nenhuma ação foi executada." };
+    }
+    const G = tools ? window.irisPermissions.session(opts.origin) : null;
+    const contents = P.maskContents(toContents(messages));
     for (let step = 0; step < 7; step++) {
       if (opts.signal && opts.signal.aborted) throw { code: "cancelled" };
       const d = await callFn("chat", { contents, tools: tools ? [{ functionDeclarations: declsOf(tools) }] : undefined });
@@ -170,7 +243,13 @@
         const parts = [];
         for (const fc of d.functionCalls) {
           const t = tools.find(x => x.name === fc.name); let resp;
-          try { const args = P.unmaskDeep(fc.args || {}); const r = !t ? { erro: "ferramenta desconhecida" } : G ? await window.irisPermissions.run(t, args, G, { signal: opts.signal }) : await t.execute(args, { signal: opts.signal }); resp = { result: r === undefined ? "ok" : r }; }
+          try {
+            const args = P.unmaskDeep(fc.args || {});
+            if (!t) throw new Error("ferramenta desconhecida; ação bloqueada");
+            if (!G || !window.irisPermissions) throw new Error("sistema de permissões indisponível; ação bloqueada");
+            const r = await window.irisPermissions.run(t, args, G, { signal: opts.signal });
+            resp = { result: r === undefined ? "ok" : r };
+          }
           catch (e) { resp = { erro: String((e && e.message) || e || "falhou") }; }
           parts.push({ functionResponse: { name: fc.name, response: P.maskDeep(resp) } });
         }
@@ -183,9 +262,24 @@
     }
     return { text: "Fiz o que consegui por aqui. Me diga se quer que eu continue.", truncated: false };
   };
-  sample.limits = async () => ({ tools: true, images: { maxCount: 4, mediaTypes: ["image/png", "image/jpeg", "image/webp"] } });
+  sample.limits = async () => ({ tools: true, images: { maxCount: 4, maxTotalBytes: 2097152, mediaTypes: ["image/png", "image/jpeg", "image/webp", "application/pdf"] } });
   sample.json = async (prompt, opts = {}) => {
-    const images = opts.images ? await Promise.all(opts.images.map(blobToB64)) : [];
+    /* A geração estruturada também envia conteúdo à IA: não pode contornar a proteção. */
+    if (!window.irisPrivacy) {
+      throw { code: "privacy_unavailable", message: "A proteção de privacidade não está disponível. Nenhum conteúdo foi enviado." };
+    }
+    const files = Array.isArray(opts.images) ? opts.images : [];
+    if (files.length > 4) throw { code: "too_many_images", message: "Envie no máximo 4 imagens por vez." };
+    const allowed = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+    let totalBytes = 0;
+    for (const file of files) {
+      if (!allowed.has(String(file.type || "").toLowerCase())) throw { code: "invalid_image_type", message: "Formato não permitido. Use PNG, JPEG, WebP ou PDF." };
+      if (file.size > 2 * 1024 * 1024) throw { code: "image_too_large", message: "Cada arquivo deve ter no máximo 2 MB." };
+      totalBytes += file.size;
+    }
+    /* Base64 aumenta o tamanho em ~33%; manter o total baixo evita 413 no servidor. */
+    if (totalBytes > 2 * 1024 * 1024) throw { code: "images_too_large", message: "O conjunto de arquivos deve ter no máximo 2 MB." };
+    const images = await Promise.all(files.map(blobToB64));
     const P = priv();
     const d = await callFn("chat", { messages: [{ role: "user", content: P.mask(prompt) }], json: true, images });
     let out; try { out = JSON.parse(d.text); } catch { const m = d.text.match(/[\[{][\s\S]*[\]}]/); if (m) out = JSON.parse(m[0]); else throw { code: "bad_json" }; }

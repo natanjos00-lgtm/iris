@@ -29,7 +29,17 @@ let moto = { km: 0, oilKm: 0, oilEvery: 4000, licenca: "", fuel: [] };
 try { moto = Object.assign(moto, JSON.parse(localStorage.getItem("iris.moto") || "{}")); } catch {}
 if (!Array.isArray(moto.fuel)) moto.fuel = [];
 function motoRemote(d){ if (!d) return; moto = Object.assign({}, moto, d); if (!Array.isArray(moto.fuel)) moto.fuel = []; try { localStorage.setItem("iris.moto", JSON.stringify(moto)); } catch {} if (current === "moto") { motoPanel(); motoFuelPanel(); } }
-async function motoSave(){ try { localStorage.setItem("iris.moto", JSON.stringify(moto)); } catch {} if (typeof finMeta !== "undefined" && finMeta) { try { await finMeta.doc("moto").set(JSON.parse(JSON.stringify(moto))); } catch {} } }
+let motoSaveWarning = false;
+async function motoSave(){
+  motoSaveWarning = false;
+  let localOk = false;
+  try { localStorage.setItem("iris.moto", JSON.stringify(moto)); localOk = true; } catch { toast("Não consegui gravar os dados da moto neste navegador."); }
+  if (typeof finMeta !== "undefined" && finMeta) {
+    try { await finMeta.doc("moto").set(JSON.parse(JSON.stringify(moto))); return true; }
+    catch { motoSaveWarning = true; toast(localOk ? "Dados da moto mantidos neste navegador, mas a sincronização falhou." : "Falha ao salvar os dados da moto."); return localOk; }
+  }
+  return localOk;
+}
 const mtEsc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const mtN = (v, d = 0) => (+v || 0).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -82,19 +92,39 @@ function motoFuelPanel(){
       </div>
     </div>
     ${F.list.length ? `<ul class="mt-fills">${F.list.slice(-6).reverse().map(x => `<li><span>${new Date(x.d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span><span>${mtN(x.l, 1)} L${x.full ? " ✓" : ""}</span><span>${brl(x.v)}</span><span>${mtN(x.km)} km</span><button type="button" class="mt-del" data-id="${mtEsc(x.id)}" aria-label="Apagar abastecimento de ${new Date(x.d + "T12:00:00").toLocaleDateString("pt-BR")}">×</button></li>`).join("")}</ul>` : ""}`;
-  el.querySelectorAll(".mt-del").forEach(b => b.addEventListener("click", () => { moto.fuel = moto.fuel.filter(x => x.id !== b.dataset.id); motoSave(); motoFuelPanel(); motoTankLevel(); }));
+  el.querySelectorAll(".mt-del").forEach(b => b.addEventListener("click", async () => { const fuel = moto.fuel.find(x => x.id === b.dataset.id); if (!fuel) return; const linked = fuel.finTxId ? fintx.find(x => x.id === fuel.finTxId) : fintx.find(x => x.motoFuelId === fuel.id); if (linked) { try { const removed = await txDel(linked.id); if (removed === false) { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } catch { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } moto.fuel = moto.fuel.filter(x => x.id !== b.dataset.id); await motoSave(); motoFuelPanel(); motoTankLevel(); }));
 }
 async function motoAddFuel(e){
   e.preventDefault();
   const d = $("mfD").value || today(), v = +String($("mfV").value).replace(",", ".") || 0, l = +String($("mfL").value).replace(",", ".") || 0, km = +$("mfK").value || moto.km || 0, full = $("mfFull").checked, fin = $("mfFin").checked;
   if (!l && !v) { toast("Informe os litros ou o valor."); return; }
+  const previousKm = moto.km || 0;
   const id = "f" + Date.now().toString(36);
   moto.fuel.push({ id, d, v, l: l || (v && motoFuel().ppl ? v / motoFuel().ppl : 0), km, full });
   if (km > (moto.km || 0)) moto.km = km;
-  await motoSave();
-  if (fin && v && typeof txAdd === "function") { try { await txAdd({ type: "saida", amount: v, desc: "Gasolina · moto", cat: "Transporte", date: d }); } catch {} }
+  const fuelSaved = await motoSave();
+  if (!fuelSaved) {
+    moto.fuel = moto.fuel.filter(x => x.id !== id);
+    moto.km = previousKm;
+    motoFuelPanel(); motoPanel(); motoTankLevel();
+    toast("Não consegui salvar o abastecimento. Nenhum lançamento financeiro foi criado.");
+    return;
+  }
+  if (fin && v && typeof txAdd === "function") {
+    const fuel = moto.fuel.find(x => x.id === id);
+    try {
+      let linked = fintx.find(x => x.motoFuelId === id);
+      if (!linked) {
+        const txId = await txAdd({ type:"saida", amount:v, desc:"Gasolina · moto", cat:"Transporte", date:d, source:"moto", motoFuelId:id, method:"pix" });
+        if (!txId) throw new Error("finance-save-failed");
+        linked = { id:txId };
+      }
+      if (fuel) { fuel.finTxId = linked.id; await motoSave(); }
+    } catch { toast("Abastecimento salvo, mas não consegui confirmar o lançamento financeiro. Tente sincronizar novamente."); }
+  }
   $("mfV").value = ""; $("mfL").value = ""; $("mfK").value = "";
-  motoFuelPanel(); motoPanel(); motoTankLevel(); toast(fin && v ? "Abastecimento salvo e lançado em Finanças." : "Abastecimento salvo.");
+  motoFuelPanel(); motoPanel(); motoTankLevel();
+  toast(motoSaveWarning ? "Abastecimento salvo neste navegador; sincronização pendente." : fin && v ? "Abastecimento salvo e lançado em Finanças." : "Abastecimento salvo.");
 }
 
 function renderMoto(){
@@ -148,7 +178,7 @@ function renderMoto(){
         <ul class="mt-plan">${MOTO_PLAN.map(p => `<li><b>${p[0]}</b><span>${p[1]}</span>${p[2] ? `<small>${p[2]}</small>` : ""}</li>`).join("")}</ul>
       </section>
       <p class="small muted mt-src">Dados do manual do proprietário Honda Lead 110.</p>`;
-    $("mtForm").addEventListener("submit", e => { e.preventDefault(); moto.km = +$("mtKm").value || 0; moto.oilKm = +$("mtOil").value || 0; moto.oilEvery = +$("mtEvery").value || 4000; moto.licenca = $("mtLic").value || ""; motoSave(); motoPanel(); motoFuelPanel(); motoTankLevel(); toast("Moto atualizada."); });
+    $("mtForm").addEventListener("submit", async e => { e.preventDefault(); moto.km = +$("mtKm").value || 0; moto.oilKm = +$("mtOil").value || 0; moto.oilEvery = +$("mtEvery").value || 4000; moto.licenca = $("mtLic").value || ""; const saved = await motoSave(); motoPanel(); motoFuelPanel(); motoTankLevel(); if (saved) toast(motoSaveWarning ? "Moto salva neste navegador; sincronização pendente." : "Moto atualizada."); });
     $("mfForm").addEventListener("submit", motoAddFuel);
     v.querySelectorAll(".mt-ctl .chip").forEach(b => b.addEventListener("click", () => motoView(b.dataset.v, b)));
   }
