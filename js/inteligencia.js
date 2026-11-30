@@ -101,7 +101,15 @@ const TOOLS = [
 const log = $("log"); let ctl = null, busy = false;
 const CHAT_MAX = 40;
 let chatMsgs = [], chatAt = 0;
-try { const c = store.get("iris.chat", null); if (c && Array.isArray(c.msgs)) { chatMsgs = c.msgs; chatAt = +c.at || 0; } } catch {}
+try {
+  const saved = store.get("iris.chat", null);
+  if (saved && Array.isArray(saved.msgs)) {
+    chatMsgs = saved.msgs.slice(-CHAT_MAX);
+    chatAt = +saved.at || 0;
+    // Recupera a proteção junto com a conversa legada, mesmo se a chave separada não existir.
+    if (saved.tainted) store.set("iris.chatTainted", true);
+  }
+} catch {}
 function chatTurns(){ const L = chatMsgs.slice(-20).filter(m => m.k === "me" || m.k === "ai").map(m => ({ role: m.k === "me" ? "user" : "assistant", content: m.t })); while (L[0] && L[0].role !== "user") L.shift(); return L; }
 function chatSave(){
   chatMsgs = chatMsgs.slice(-CHAT_MAX); chatAt = Date.now(); const doc = { at: chatAt, msgs: chatMsgs, tainted: !!store.get("iris.chatTainted", false) };
@@ -110,7 +118,16 @@ function chatSave(){
 }
 function chatRemote(doc){ // chegou de outro aparelho
   if (!doc || !Array.isArray(doc.msgs) || !(+doc.at > chatAt) || busy) return;
-  chatMsgs = doc.msgs.slice(-CHAT_MAX); chatAt = +doc.at; try { store.set("iris.chat", { at: chatAt, msgs: chatMsgs, tainted:!!doc.tainted }); store.set("iris.chatTainted", !!doc.tainted); } catch {} renderChat();
+  const incoming = doc.msgs.slice(-CHAT_MAX);
+  // A contaminação não pode desaparecer por uma cópia antiga/limpa da mesma conversa.
+  // Uma conversa explicitamente limpa (sem mensagens) pode iniciar um novo estado.
+  const tainted = incoming.length ? (!!store.get("iris.chatTainted", false) || !!doc.tainted) : false;
+  chatMsgs = incoming; chatAt = +doc.at;
+  try {
+    store.set("iris.chat", { at: chatAt, msgs: chatMsgs, tainted });
+    store.set("iris.chatTainted", tainted);
+  } catch {}
+  renderChat();
 }
 function addMsg(kind, text){ const t = h("div",{class:"txt"}, text); log.append(h("div",{class:"msg "+kind}, h("div",{class:"who"}, kind==="ai"?"ÍRIS":kind==="me"?"Você":"Aviso"), t)); log.scrollTop = log.scrollHeight; return t; }
 function renderChat(){
