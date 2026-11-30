@@ -59,3 +59,58 @@ test("reset da conversa remove a contaminação persistida", () => {
   api.resetConversation();
   assert.equal(store.get("iris.chatTainted", true), false);
 });
+
+
+function setupDecision(tool) {
+  const proposal = { id: "proposal-1", kind: "acao", payload: {}, title: "Ação teste", status: "pendente" };
+  const audit = [];
+  const window = { irisSb: { from(table) {
+    const state = { table, filters: [], patch: null, action: "select" };
+    const q = {
+      update(patch) { state.action = "update"; state.patch = patch; return q; },
+      insert(row) { audit.push({ table, row }); return q; },
+      select() { return q; },
+      eq(key, value) { state.filters.push([key, value]); return q; },
+      maybeSingle: async () => {
+        if (state.table !== "proposals" || state.action !== "update") return { data: null, error: null };
+        const matches = state.filters.every(([k, v]) => proposal[k] === v);
+        if (!matches) return { data: null, error: null };
+        Object.assign(proposal, state.patch);
+        return { data: { id: proposal.id }, error: null };
+      },
+      then(resolve, reject) {
+        if (state.table === "proposals" && state.action === "update") {
+          const matches = state.filters.every(([k, v]) => proposal[k] === v);
+          if (matches) Object.assign(proposal, state.patch);
+          return Promise.resolve({ error: null }).then(resolve, reject);
+        }
+        return Promise.resolve({ error: null }).then(resolve, reject);
+      }
+    };
+    return q;
+  } } };
+  vm.runInNewContext(fs.readFileSync("js/permissoes.js", "utf8"), {
+    window, store: { get: () => false, set() {} }, Event: class Event {}, items: [],
+    TOOLS: [tool], Date
+  });
+  return { api: window.irisPermissions, proposal, audit };
+}
+
+test("aprovação concorrente não executa a mesma ação duas vezes", async () => {
+  let executions = 0;
+  const { api, proposal } = setupDecision({ name: "acao", execute: async () => { executions++; return { ok: true }; } });
+  const first = await api.decide(proposal, true);
+  const second = await api.decide(proposal, true);
+  assert.equal(first.ok, true);
+  assert.equal(second.alreadyDecided, true);
+  assert.equal(executions, 1);
+  assert.equal(proposal.status, "executada");
+});
+
+test("falha na execução fica registrada como falhou", async () => {
+  const { api, proposal } = setupDecision({ name: "acao", execute: async () => { throw new Error("falha simulada"); } });
+  const result = await api.decide(proposal, true);
+  assert.equal(result.ok, false);
+  assert.equal(proposal.status, "falhou");
+  assert.equal(proposal.result.erro, "falha simulada");
+});
