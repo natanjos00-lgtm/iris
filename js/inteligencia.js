@@ -111,7 +111,7 @@ function renderChat(){
 function hello(){ if (!busy) renderChat(); }
 hello();
 $("prefsBtn").onclick = openPrefs; $("prefsSide").onclick = openPrefs;
-$("clearBtn").onclick = () => { ctl?.abort(); chatMsgs = []; chatSave(); renderChat(); };
+$("clearBtn").onclick = () => { ctl?.abort(); chatMsgs = []; if (window.irisPermissions) window.irisPermissions.resetConversation(); chatSave(); renderChat(); };
 function setBusy(b){ busy = b; $("sendBtn").disabled = b; $("stopBtn").hidden = !b; $("minicore").classList.toggle("thinking", b); $("irisState").textContent = b ? "Pensando com você…" : "À disposição"; document.querySelectorAll(".proto").forEach(x => x.disabled = b); }
 $("stopBtn").onclick = () => { ctl?.abort(); stopSpeaking(); };
 
