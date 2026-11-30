@@ -54,6 +54,25 @@ const finLocal = {
   save(){ store.set("iris.fintx", fintx); store.set("iris.fincfg", fincfg); store.set("iris.finan", finAn); }
 };
 function renderFinIfOpen(){ if (current === "financeiro") renderFin(); else if (current === "inicio") renderHome(); }
+let finLocalMigrationRunning = false;
+async function migrateFinLocalTransactions(){
+  if (finLocalMigrationRunning || !finCol) return;
+  const legacy = store.get("iris.fintx", []);
+  if (!Array.isArray(legacy) || !legacy.length) return;
+  finLocalMigrationRunning = true;
+  let migrated = 0, failed = 0;
+  try {
+    for (const old of legacy) {
+      if (!old || !old.id) continue;
+      if (fintx.some(x => String(x.legacyId || "") === String(old.id))) continue;
+      const { id, ...body } = old;
+      const newId = await txAdd(Object.assign({}, body, { legacyId:String(id), source:body.source || "legacy-migration" }));
+      if (newId) migrated++; else { failed++; break; }
+    }
+    if (migrated) toast(`${migrated} lançamento(s) antigo(s) foram sincronizados.`);
+    if (failed) toast("Alguns lançamentos antigos não foram sincronizados. A cópia original continua neste navegador.");
+  } finally { finLocalMigrationRunning = false; }
+}
 async function txAdd(t){
   const body = Object.assign({ type:"saida", amount:0, desc:"", cat:"Outros", method:"pix", card:null, date:today(), month:null, inst:null, fixedId:null, source:"manual", createdAt:new Date().toISOString() }, t);
   body.amount = Math.round(Math.abs(+body.amount||0)*100)/100; if (!body.amount) return null;
