@@ -50,3 +50,27 @@ test("OAuth rejeita resposta sem token", () => {
   assert.equal(values.has("iris.gtok"), false);
   assert.equal(values.get("iris.gerr"), "sem_token");
 });
+
+test("o state OAuth é gerado com nonce criptograficamente seguro", () => {
+  const source = fs.readFileSync("js/integracoes/google.js", "utf8");
+  const start = source.indexOf("function gRedirect(pending){");
+  const end = source.indexOf("\n}", start) + 2;
+  assert.ok(start >= 0 && end > 2);
+  const code = source.slice(start, end) + "\nthis.gRedirect = gRedirect;";
+  const values = new Map();
+  let assigned = "";
+  const sandbox = {
+    crypto: { getRandomValues: bytes => { for (let i=0;i<bytes.length;i++) bytes[i]=i; return bytes; } },
+    localStorage: { setItem:(k,v)=>values.set(k,String(v)), removeItem:k=>values.delete(k) },
+    window: { IRIS_CONFIG:{ GOOGLE_CLIENT_ID:"client-id" } },
+    gHintVal: undefined,
+    location: { href:"https://example.test/app/", assign:v=>{assigned=v;} },
+    URL, URLSearchParams, Uint8Array, Array
+  };
+  vm.runInNewContext(code, sandbox);
+  sandbox.gRedirect({ kind:"event" });
+  const state = values.get("iris.gstate");
+  assert.match(state, /^[a-f0-9]{64}$/);
+  assert.match(assigned, /state=[a-f0-9]{64}/);
+  assert.equal(values.has("iris.gpending"), true);
+});
