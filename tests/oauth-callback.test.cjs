@@ -64,6 +64,7 @@ test("o state OAuth é gerado com nonce criptograficamente seguro", () => {
     localStorage: { setItem:(k,v)=>values.set(k,String(v)), removeItem:k=>values.delete(k) },
     window: { IRIS_CONFIG:{ GOOGLE_CLIENT_ID:"client-id" } },
     gHintVal: undefined,
+    G_SCOPE: "https://www.googleapis.com/auth/calendar.events",
     location: { href:"https://example.test/app/", assign:v=>{assigned=v;} },
     URL, URLSearchParams, Uint8Array, Array
   };
