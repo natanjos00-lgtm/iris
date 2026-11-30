@@ -56,12 +56,13 @@ const TOOLS = [
       const changes = [...items.filter(x => x.focus && !x.done && !ids.includes(x.id)).map(x => [x.id, false]), ...selected.map(x => [x.id, true])];
       const applied = [];
       for (const [id, focus] of changes) {
+        const previous = items.find(x => x.id === id);
+        const oldFocus = !!(previous && previous.focus);
         if (!(await updateItem(id, { focus }))) {
-          for (const [rollbackId, oldFocus] of applied.reverse()) await updateItem(rollbackId, { focus:oldFocus });
+          for (const [rollbackId, priorFocus] of applied.reverse()) await updateItem(rollbackId, { focus:priorFocus });
           throw new Error("não consegui salvar o foco completo; tente novamente");
         }
-        const previous = items.find(x => x.id === id);
-        applied.push([id, !!(previous && previous.focus === focus ? !focus : !focus)]);
+        applied.push([id, oldFocus]);
       }
       return { ok:true };
     } },
