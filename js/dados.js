@@ -55,6 +55,16 @@ const finLocal = {
 };
 function renderFinIfOpen(){ if (current === "financeiro") renderFin(); else if (current === "inicio") renderHome(); }
 let finLocalMigrationRunning = false;
+async function legacyTransactionUuid(legacyId){
+  const ns = "7b9c3e6a-4f21-5d80-9a12-6c3f8e2b1d40";
+  const bytes = new Uint8Array(16); ns.replace(/-/g,"").match(/../g).forEach((h,i) => bytes[i] = parseInt(h,16));
+  const name = new TextEncoder().encode("iris:fintx:" + String(legacyId));
+  const input = new Uint8Array(bytes.length + name.length); input.set(bytes); input.set(name,bytes.length);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1",input));
+  digest[6] = (digest[6] & 0x0f) | 0x50; digest[8] = (digest[8] & 0x3f) | 0x80;
+  const hex = Array.from(digest.slice(0,16),b => b.toString(16).padStart(2,"0")).join("");
+  return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+}
 async function migrateFinLocalTransactions(){
   if (finLocalMigrationRunning || !finCol) return;
   const legacy = store.get("iris.fintx", []);
@@ -79,7 +89,7 @@ async function txAdd(t){
   body.amount = Math.round(Math.abs(+body.amount||0)*100)/100; if (!body.amount) return null;
   body.desc = String(body.desc||"").trim().slice(0,160) || (body.type === "entrada" ? "Entrada" : "Gasto");
   if (!body.month) body.month = ym(body.date);
-  if (finCol) { try { const r = finCol.doc(); await r.set(body); return r.id; } catch (e) { toast(e && e.code === "quota_exceeded" ? "O espaço de dados encheu. Apague lançamentos antigos." : "Não consegui salvar o lançamento."); return null; } }
+  if (finCol) { try { const id = body.legacyId ? await legacyTransactionUuid(body.legacyId) : null; const r = finCol.doc(id || undefined); await r.set(body); return r.id; } catch (e) { toast(e && e.code === "quota_exceeded" ? "O espaço de dados encheu. Apague lançamentos antigos." : "Não consegui salvar o lançamento."); return null; } }
   const id = newId(); fintx.push({ id, ...body }); finLocal.save(); renderFinIfOpen(); return id;
 }
 async function txUpdate(id, patch){
