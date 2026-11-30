@@ -46,11 +46,16 @@
   }
 
   /* uma sessão por conversa com a IA */
-  function session(origin) { return { origin: origin || "conversa", tainted: false }; }
+  function session(origin) { return { origin: origin || "conversa", tainted: !!store.get("iris.chatTainted", false) }; }
+  function resetConversation() { try { store.set("iris.chatTainted", false); } catch {} }
 
   async function run(tool, args, ctx, opts) {
     const level = POLICY[tool.name] || "nova";
-    if (level === "fonte") { ctx.tainted = true; return tool.execute(args, opts); }
+    if (level === "fonte") {
+      ctx.tainted = true;
+      try { store.set("iris.chatTainted", true); } catch {}
+      return tool.execute(args, opts);
+    }
     if (level === "livre") return tool.execute(args, opts);
     const reason = level === "nova" ? "Ação sem regra definida: toda ação nova passa por você."
       : ctx.tainted ? "O pedido surgiu depois de a ÍRIS ler conteúdo de fora (e-mail, agenda ou casa)." : "";
@@ -99,5 +104,5 @@
     return data || [];
   }
 
-  window.irisPermissions = { POLICY, session, run, propose, list, count, decide, history, audit, describe };
+  window.irisPermissions = { POLICY, session, run, propose, list, count, decide, history, audit, describe, resetConversation };
 })();
