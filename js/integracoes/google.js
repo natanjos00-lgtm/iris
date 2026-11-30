@@ -186,7 +186,7 @@ async function resumeGoogle(){
   store.set("iris.g_gmail", true);
   loadGmail(false);
   if (pend.kind === "event" && pend.ev) {
-    try { await createEvent(pend.ev); if (pend.ev.itemId) await updateItem(pend.ev.itemId, { onCal:true, date:pend.ev.date }); toast("Evento criado no Google Agenda."); }
+    try { await createEvent(pend.ev); }
     catch (x) { toast("Não consegui criar o evento (código: " + ((x && x.code) || "erro") + ")."); }
   }
 }
