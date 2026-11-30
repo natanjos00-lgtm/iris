@@ -47,11 +47,24 @@ const TOOLS = [
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(i.data||"")) ? String(i.data) : null;
       const id = await addItem({ kind, area:KIND_AREA[kind], title:String(i.titulo), date }); if (!id) throw new Error("não salvou"); return { id }; } },
   { name:"concluir_item", description:"Marca um item pendente como concluído pelo id.", inputSchema:{ type:"object", properties:{ id:{type:"string"} }, required:["id"] },
-    async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado"); await updateItem(it.id, { done:true, doneAt:new Date().toISOString(), focus:false }); return { ok:true }; } },
+    async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado"); const ok = await updateItem(it.id, { done:true, doneAt:new Date().toISOString(), focus:false }); if (!ok) throw new Error("não consegui salvar a conclusão do item"); return { ok:true }; } },
   { name:"definir_foco", description:"Define o foco de hoje: até 3 ids de itens pendentes. Substitui o foco atual.", inputSchema:{ type:"object", properties:{ ids:{type:"array", items:{type:"string"}} }, required:["ids"] },
-    async execute(i){ const ids = (Array.isArray(i.ids) ? i.ids : []).map(String).slice(0,3);
-      for (const it of items.filter(x => x.focus && !ids.includes(x.id))) await updateItem(it.id, { focus:false });
-      for (const id of ids) if (items.find(x => x.id === id)) await updateItem(id, { focus:true }); return { ok:true }; } },
+    async execute(i){
+      const ids = [...new Set((Array.isArray(i.ids) ? i.ids : []).map(String))].slice(0,3);
+      const selected = ids.map(id => items.find(x => x.id === id && !x.done)).filter(Boolean);
+      if (selected.length !== ids.length) throw new Error("um ou mais itens do foco não estão disponíveis ou já foram concluídos");
+      const changes = [...items.filter(x => x.focus && !x.done && !ids.includes(x.id)).map(x => [x.id, false]), ...selected.map(x => [x.id, true])];
+      const applied = [];
+      for (const [id, focus] of changes) {
+        if (!(await updateItem(id, { focus }))) {
+          for (const [rollbackId, oldFocus] of applied.reverse()) await updateItem(rollbackId, { focus:oldFocus });
+          throw new Error("não consegui salvar o foco completo; tente novamente");
+        }
+        const previous = items.find(x => x.id === id);
+        applied.push([id, !!(previous && previous.focus === focus ? !focus : !focus)]);
+      }
+      return { ok:true };
+    } },
   { name:"criar_evento", description:"Cria um evento no Google Agenda depois que ela confirma na tela. data AAAA-MM-DD; inicio e fim HH:MM (omita para dia inteiro). Retorna se foi criado.",
     inputSchema:{ type:"object", properties:{ titulo:{type:"string"}, data:{type:"string"}, inicio:{type:"string"}, fim:{type:"string"}, local:{type:"string"} }, required:["titulo","data"] },
     async execute(i, ctx){
@@ -93,7 +106,7 @@ const TOOLS = [
       if (!id) throw new Error("não salvou"); return { ok:true, id }; } },
   { name:"adicionar_etapas", description:"Acrescenta etapas (lista de textos curtos) a um objetivo, projeto, atividade ou prova, pelo id.", inputSchema:{ type:"object", properties:{ id:{type:"string"}, etapas:{type:"array", items:{type:"string"}} }, required:["id","etapas"] },
     async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado");
-      const ns = [...(it.steps||[]), ...(Array.isArray(i.etapas)?i.etapas:[]).slice(0,8).map(t => ({ t:String(t).slice(0,140), done:false }))]; await updateItem(it.id, { steps: ns }); return { ok:true }; } }
+      const ns = [...(it.steps||[]), ...(Array.isArray(i.etapas)?i.etapas:[]).slice(0,8).map(t => ({ t:String(t).slice(0,140), done:false }))]; if (!(await updateItem(it.id, { steps: ns }))) throw new Error("não consegui salvar as etapas"); return { ok:true }; } }
 ];
 
 /* ---------- ÍRIS: conversa ---------- */
