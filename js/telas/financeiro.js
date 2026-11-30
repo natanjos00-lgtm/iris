@@ -133,7 +133,7 @@ function finOverview(root){
   if (!fixed.length) fxC.append(h("div",{class:"empty"},"Cadastre aluguel, internet, plano de celular e outras contas em Planejamento."));
   else { const ul = h("ul",{class:"items"}); fixed.slice().sort((a,b) => (+a.day||99) - (+b.day||99)).forEach(f => { const paid = fintx.some(t => t.month === M && t.fixedId === f.id);
     ul.append(h("li",{class:"item"+(paid?" done":"")},
-      checkBtn(paid, (paid?"Desmarcar pagamento: ":"Marcar como paga: ")+f.desc, async () => { if (paid) { const t = fintx.find(t => t.month === M && t.fixedId === f.id); if (t) txDel(t.id); } else await txAdd({ type:"saida", amount:fixedAmt(f, M), desc:f.desc, cat:f.cat || "Contas da casa", method:"pix", date: M === cur ? today() : M+"-"+String(Math.min(28, +f.day||1)).padStart(2,"0"), month:M, fixedId:f.id }); }),
+      checkBtn(paid, (paid?"Desmarcar pagamento: ":"Marcar como paga: ")+f.desc, async () => { if (paid) { const t = fintx.find(t => t.month === M && t.fixedId === f.id); if (t && await txDel(t.id)) renderFin(); } else { const id = await txAdd({ type:"saida", amount:fixedAmt(f, M), desc:f.desc, cat:f.cat || "Contas da casa", method:"pix", date: M === cur ? today() : M+"-"+String(Math.min(28, +f.day||1)).padStart(2,"0"), month:M, fixedId:f.id }); if (id) renderFin(); } }),
       h("div",null, h("span",{class:"ttl"}, f.desc), h("div",{class:"meta"}, fixedWhen(f, M) ? h("span",null, fixedWhen(f, M)) : null, h("span",null, f.cat || "Contas da casa"))),
       h("b",{style:"font-weight:500"}, brl(fixedAmt(f, M))))); });
     fxC.append(ul); }
@@ -243,7 +243,7 @@ function finLanc(root){
       ul.append(h("li",{class:"tx"},
         h("div",{style:"min-width:0"}, h("span",{class:"ttl"}, t.desc), h("div",{class:"meta"}, h("select",{class:"catsel","aria-label":"Categoria de " + t.desc,title:"Trocar a categoria",onchange:e => txSetCat(t.id, e.target.value)}, ...((t.type === "entrada" ? INCATS : CATS).includes(t.cat) ? [] : [opt(t.cat, t.cat, true)]), ...(t.type === "entrada" ? INCATS : CATS).map(c => opt(c, c, c === t.cat))), h("span",null, METHODS[t.method] || t.method), t.card ? h("span",null,t.card) : null, t.inst && t.inst.n > 1 ? h("span",null,`parcela ${t.inst.k}/${t.inst.n}`) : null, t.source === "fatura" ? h("span",null,"da fatura") : null)),
         h("b",{class:t.type === "entrada" ? "in" : ""}, (t.type === "entrada" ? "+ " : "") + brl(t.amount)),
-        h("button",{class:"ib",type:"button","aria-label":"Remover lançamento",title:"Remover",onclick:()=>txDel(t.id)}, icon("i-trash")))); });
+        h("button",{class:"ib",type:"button","aria-label":"Remover lançamento",title:"Remover",onclick:async()=>{ if (await txDel(t.id)) renderFin(); }}, icon("i-trash")))); });
     lc.append(ul); }
   root.append(lc);
 }
