@@ -38,35 +38,48 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
       renderAll(); },
       () => { clearTimeout(fallback); col = null; local.load(); loaded = true; toast("Suas listas estão sendo guardadas só neste navegador por enquanto."); renderAll(); });
     finCol.onSnapshot(snap => { fintx = snap.docs.map(d => ({ id:d.id, ...d.data() })); migrateFinLocalTransactions(); renderFinIfOpen(); }, () => { finCol = null; finMeta = null; finLocal.load(); renderFinIfOpen(); });
-    let motoMigrationStarted = false, finMetaMigrationStarted = false;
+    const finMetaMigrationInFlight = new Set();
+    async function migrateLegacyFinMeta(key, value, successMessage, errorMessage) {
+      if (finMetaMigrationInFlight.has(key)) return;
+      finMetaMigrationInFlight.add(key);
+      try {
+        await finMeta.doc(key).set(value);
+        if (successMessage) toast(successMessage);
+      } catch {
+        toast(errorMessage);
+        setTimeout(() => {
+          if (finMeta && !document.hidden) {
+            finMeta.onSnapshot; // keep retry scheduling tied to the next remote snapshot/visibility refresh
+          }
+        }, 5000);
+      } finally { finMetaMigrationInFlight.delete(key); }
+    }
+    const migrateLegacyMeta = async remoteKeys => {
+      const localCfg = store.get("iris.fincfg", null);
+      if (!remoteKeys.has("cfg") && localCfg && typeof localCfg === "object" && Object.keys(localCfg).length) {
+        await migrateLegacyFinMeta("cfg", localCfg, "Seu planejamento financeiro deste navegador foi sincronizado.", "Não consegui sincronizar o planejamento antigo. A cópia local foi preservada.");
+      }
+      const localAnalyses = store.get("iris.finan", {});
+      if (localAnalyses && typeof localAnalyses === "object") {
+        for (const [month, analysis] of Object.entries(localAnalyses)) {
+          const key = "an-" + month;
+          if (!remoteKeys.has(key) && analysis && typeof analysis === "object") {
+            await migrateLegacyFinMeta(key, analysis, "", "Uma análise financeira antiga não foi sincronizada; ela continua neste navegador.");
+          }
+        }
+      }
+    };
     finMeta.onSnapshot(snap => {
       const remoteKeys = new Set(snap.docs.map(d => d.id));
       const hasRemoteMoto = remoteKeys.has("moto");
       for (const d of snap.docs) { if (d.id === "cfg") fincfg = Object.assign({ income:0, savingsPct:10, reserve:0, reserveGoalMonths:6, budgets:{}, cards:[], fixed:[] }, d.data()); else if (d.id === "prefs") { prefs = Object.assign({}, prefs, d.data()); store.set("iris.prefs", prefs); applyName(); } else if (d.id === "chat") { try { chatRemote(d.data()); } catch {} } else if (d.id === "moto") { try { motoRemote(d.data()); } catch {} } else if (d.id.startsWith("an-")) finAn = Object.assign({}, finAn, { [d.id.slice(3)]: d.data() }); }
-      if (!finMetaMigrationStarted) {
-        finMetaMigrationStarted = true;
-        const localCfg = store.get("iris.fincfg", null);
-        const hasLocalCfg = localCfg && typeof localCfg === "object" && Object.keys(localCfg).length > 0;
-        if (!remoteKeys.has("cfg") && hasLocalCfg) {
-          finMeta.doc("cfg").set(localCfg).then(() => toast("Seu planejamento financeiro deste navegador foi sincronizado.")).catch(() => toast("Não consegui sincronizar o planejamento antigo. A cópia local foi preservada."));
-        }
-        const localAnalyses = store.get("iris.finan", {});
-        if (localAnalyses && typeof localAnalyses === "object") {
-          for (const [month, analysis] of Object.entries(localAnalyses)) {
-            const key = "an-" + month;
-            if (!remoteKeys.has(key) && analysis && typeof analysis === "object") {
-              finMeta.doc(key).set(analysis).catch(() => toast("Uma análise financeira antiga não foi sincronizada; ela continua neste navegador."));
-            }
-          }
-        }
-      }
-      if (!hasRemoteMoto && !motoMigrationStarted) {
-        motoMigrationStarted = true;
+      migrateLegacyMeta(remoteKeys);
+      if (!hasRemoteMoto && !finMetaMigrationInFlight.has("moto")) {
         try {
           const rawMoto = localStorage.getItem("iris.moto");
           const oldMoto = rawMoto ? JSON.parse(rawMoto) : null;
           const hasLocalMoto = oldMoto && typeof oldMoto === "object" && ((+oldMoto.km || 0) > 0 || (+oldMoto.oilKm || 0) > 0 || !!oldMoto.licenca || (Array.isArray(oldMoto.fuel) && oldMoto.fuel.length > 0));
-          if (hasLocalMoto) finMeta.doc("moto").set(oldMoto).then(() => toast("Dados da sua moto recuperados deste navegador e sincronizados.")).catch(() => toast("Não consegui sincronizar os dados da moto. Eles continuam preservados neste navegador."));
+          if (hasLocalMoto) migrateLegacyFinMeta("moto", oldMoto, "Dados da sua moto recuperados deste navegador e sincronizados.", "Não consegui sincronizar os dados da moto. Eles continuam preservados neste navegador.");
         } catch { toast("Não consegui ler os dados locais da moto. Eles não foram apagados."); }
       }
       renderFinIfOpen();
