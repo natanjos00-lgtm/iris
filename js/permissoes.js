@@ -26,8 +26,8 @@
       case "concluir_item": return `Concluir "${short(itemTitle(a.id), 80)}"`;
       case "definir_foco": return `Trocar o foco de hoje (${(a.ids || []).length} itens)`;
       case "adicionar_etapas": return `Acrescentar ${(a.etapas || []).length} etapas em "${short(itemTitle(a.id), 60)}"`;
-      case "registrar_lancamento": return `Registrar ${a.tipo === "entrada" ? "entrada" : "gasto"} de ${a.valor}: ${short(a.descricao, 60)}`;
-      case "criar_evento": return `Criar "${short(a.titulo, 80)}" no Google Agenda em ${a.data}${a.inicio ? " às " + a.inicio : ""}`;
+      case "registrar_lancamento": return `Registrar ${a.tipo === "entrada" ? "entrada" : "gasto"} de ${short(a.valor, 30)}: ${short(a.descricao, 60)}`;
+      case "criar_evento": return `Criar "${short(a.titulo, 80)}" no Google Agenda em ${a.data}${a.inicio ? " às " + a.inicio + (a.fim ? "–" + a.fim : "") : " (dia inteiro)"}${a.local ? " · " + short(a.local, 60) : ""}`;
       default: return `Executar ${name}`;
     }
   }
