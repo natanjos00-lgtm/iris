@@ -22,11 +22,33 @@ async function updateItem(id, patch){
   Object.assign(it, patch); local.save(); renderAll(); return true;
 }
 async function removeItem(id){
-  const it = items.find(x => x.id === id); if (!it) return;
+  const it = items.find(x => x.id === id); if (!it) return false;
   const { id:_, ...body } = it;
-  if (col) { try { await col.doc(id).delete(); } catch { toast("Não consegui remover."); return; } }
-  else { items = items.filter(x => x.id !== id); local.save(); renderAll(); }
-  toast("Item removido.", async () => { if (col) { await col.doc(id).set(body); } else { items.push(it); local.save(); renderAll(); } });
+  if (col) {
+    try { await col.doc(id).delete(); }
+    catch { toast("Não consegui remover."); return false; }
+  } else {
+    const previous = items;
+    items = items.filter(x => x.id !== id);
+    try { local.save(); renderAll(); }
+    catch { items = previous; toast("Não consegui salvar a remoção."); return false; }
+  }
+  toast("Item removido.", async () => {
+    try {
+      if (col) {
+        await col.doc(id).set(body);
+      } else {
+        if (items.some(x => x.id === id)) return;
+        items.push(it);
+        try { local.save(); renderAll(); }
+        catch { items = items.filter(x => x.id !== id); throw new Error("falha ao salvar restauração"); }
+      }
+      toast("Item restaurado.");
+    } catch {
+      toast("Não consegui restaurar o item. Confira a conexão e tente novamente.");
+    }
+  });
+  return true;
 }
 
 
