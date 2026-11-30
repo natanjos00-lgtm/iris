@@ -4,7 +4,7 @@
 /* ---------- avisos (notificações push) ---------- */
 const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = (s + p).replace(/-/g, "+").replace(/_/g, "/"), r = atob(b); return Uint8Array.from(r, c => c.charCodeAt(0)); };
-async function pushState(){ if (!pushOk()) return "unsupported"; if (Notification.permission === "denied") return "denied"; try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); return sub && Notification.permission === "granted" ? "on" : "off"; } catch { return "off"; } }
+async function pushState(){ if (!pushOk()) return "unsupported"; if (Notification.permission === "denied") return "denied"; try { if (localStorage.getItem("iris.push.disabled") === "1") return "off"; const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); return sub && Notification.permission === "granted" ? "on" : "off"; } catch { return "off"; } }
 async function pushEnable(){
   const key = window.IRIS_CONFIG && window.IRIS_CONFIG.VAPID_PUBLIC_KEY; if (!key) throw new Error("A chave dos avisos não está no config.js.");
   const perm = await Notification.requestPermission(); if (perm !== "granted") throw new Error("A permissão não foi dada. Libere as notificações para este app nas configurações do aparelho.");
@@ -14,8 +14,9 @@ async function pushEnable(){
   const j = sub.toJSON();
   const { error } = await window.irisSb.from("push_subs").upsert({ endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth, ua:navigator.userAgent.slice(0,180) }, { onConflict:"endpoint" });
   if (error) throw new Error("Não consegui guardar este aparelho: " + (error.message || "erro"));
+  try { localStorage.removeItem("iris.push.disabled"); } catch {}
 }
-async function pushDisable(){ const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (!sub) return; const { error } = await window.irisSb.from("push_subs").delete().eq("endpoint", sub.endpoint); if (error) throw new Error("Não consegui remover o cadastro deste aparelho: " + (error.message || "erro")); const ok = await sub.unsubscribe(); if (!ok) throw new Error("O cadastro foi removido, mas o navegador não confirmou a desativação. Confira as permissões do aparelho."); }
+async function pushDisable(){ const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { const { error } = await window.irisSb.from("push_subs").delete().eq("endpoint", sub.endpoint); if (error) throw new Error("Não consegui remover o cadastro deste aparelho: " + (error.message || "erro")); } try { localStorage.setItem("iris.push.disabled","1"); } catch {} if (sub) { const ok = await sub.unsubscribe(); if (!ok) throw new Error("O cadastro foi removido, mas o navegador não confirmou a desativação. Confira as permissões do aparelho."); } }
 async function pushCall(mode){ const { data, error } = await window.irisSb.functions.invoke("notify", { body:{ mode } }); if (error) { let d = ""; try { d = (await error.context.json()).error || ""; } catch {} throw new Error(d || error.message || "falhou"); } return data; }
 async function openNotif(){
   document.body.classList.remove("menu");
@@ -43,7 +44,7 @@ $("notifBtn").onclick = openNotif;
 /* ao abrir o app com avisos permitidos, confirma a inscrição deste aparelho (o iPhone às vezes troca o endereço sem avisar) */
 addEventListener("load", () => setTimeout(async () => {
   try {
-    if (!pushOk() || Notification.permission !== "granted" || !window.irisSb) return;
+    if (!pushOk() || Notification.permission !== "granted" || !window.irisSb || localStorage.getItem("iris.push.disabled") === "1") return;
     const key = window.IRIS_CONFIG && window.IRIS_CONFIG.VAPID_PUBLIC_KEY; if (!key) return;
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
