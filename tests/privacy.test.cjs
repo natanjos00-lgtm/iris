@@ -30,7 +30,9 @@ test("mascara valores numéricos em campos financeiros aninhados", () => {
   assert.match(masked.saldo, /^\[VALOR_/);
   assert.match(masked.pessoa.renda, /^\[VALOR_/);
   assert.equal(masked.quantidade, 3);
-  assert.deepEqual(JSON.parse(JSON.stringify(p.unmaskDeep(masked))), input);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.unmaskDeep(masked))), {
+    saldo: "R$ 1.234,50", pessoa: { nome: "Ana", renda: "R$ 2.500,00" }, quantidade: 3
+  });
 });
 
 test("converte valores em formato brasileiro para número", () => {
