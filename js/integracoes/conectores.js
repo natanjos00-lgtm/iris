@@ -16,7 +16,9 @@ const FONTE_LABEL = { gmail:"Gmail", agenda:"Agenda", drive:"Drive" };
 const INGEST_URL = () => ((window.IRIS_CONFIG && window.IRIS_CONFIG.SUPABASE_URL) || "") + "/functions/v1/ingest";
 
 async function conectoresEstado(){
-  const { data, error } = await window.irisSb.from("connectors").select("*");
+  /* Não trazer token_hash nem campos internos desnecessários para o navegador. */
+  const { data, error } = await window.irisSb.from("connectors")
+    .select("id,user_id,kind,label,status,last_sync_at,last_error,last_counts,created_at");
   if (error) throw error; return data || [];
 }
 
