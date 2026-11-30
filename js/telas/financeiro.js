@@ -526,7 +526,6 @@ function finPlano(root){
   const y = +curYM().slice(0,4), adm = ps.admissao ? new Date(ps.admissao + "T12:00:00") : null;
   const avos = adm && adm.getFullYear() === y ? Math.max(0, 12 - adm.getMonth() - (adm.getDate() > 15 ? 1 : 0)) : 12;
   const b13 = bruto * avos / 12, p1 = Math.round(b13 / 2 * 100) / 100, inss13 = avos === 12 ? (+ps.inss || 0) : Math.round((+ps.inss || 0) * avos / 12 * 100) / 100, p2 = Math.round((b13 - p1 - inss13 - 0) * 100) / 100;
-  const t13 = fintx.filter(t => t.type === "entrada" && t.cat === "13º salário" && t.month && t.month.startsWith(String(y)));
   const d13 = h("div",{style:"margin-top:22px"}, h("div",{class:"card-h"}, h("h2",{class:"t",style:"font-size:21px"}, `13º salário de ${y}`), bruto ? h("span",{class:"hint"}, `${avos}/12 avos`) : null));
   if (!bruto) d13.append(h("div",{class:"empty"},"Preencha o holerite para ver o 13º."));
   else { d13.append(h("ul",{class:"hl"}, row("Base (bruto)", brl(b13)),
