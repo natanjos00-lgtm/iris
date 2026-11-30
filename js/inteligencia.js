@@ -94,13 +94,13 @@ let chatMsgs = [], chatAt = 0;
 try { const c = store.get("iris.chat", null); if (c && Array.isArray(c.msgs)) { chatMsgs = c.msgs; chatAt = +c.at || 0; } } catch {}
 function chatTurns(){ const L = chatMsgs.slice(-20).filter(m => m.k === "me" || m.k === "ai").map(m => ({ role: m.k === "me" ? "user" : "assistant", content: m.t })); while (L[0] && L[0].role !== "user") L.shift(); return L; }
 function chatSave(){
-  chatMsgs = chatMsgs.slice(-CHAT_MAX); chatAt = Date.now(); const doc = { at: chatAt, msgs: chatMsgs };
+  chatMsgs = chatMsgs.slice(-CHAT_MAX); chatAt = Date.now(); const doc = { at: chatAt, msgs: chatMsgs, tainted: !!store.get("iris.chatTainted", false) };
   try { store.set("iris.chat", doc); } catch {}
   clearTimeout(chatSave.t); chatSave.t = setTimeout(() => { if (finMeta) finMeta.doc("chat").set(JSON.parse(JSON.stringify(doc))).catch(() => {}); }, 600);
 }
 function chatRemote(doc){ // chegou de outro aparelho
   if (!doc || !Array.isArray(doc.msgs) || !(+doc.at > chatAt) || busy) return;
-  chatMsgs = doc.msgs.slice(-CHAT_MAX); chatAt = +doc.at; try { store.set("iris.chat", { at: chatAt, msgs: chatMsgs }); } catch {} renderChat();
+  chatMsgs = doc.msgs.slice(-CHAT_MAX); chatAt = +doc.at; try { store.set("iris.chat", { at: chatAt, msgs: chatMsgs, tainted:!!doc.tainted }); store.set("iris.chatTainted", !!doc.tainted); } catch {} renderChat();
 }
 function addMsg(kind, text){ const t = h("div",{class:"txt"}, text); log.append(h("div",{class:"msg "+kind}, h("div",{class:"who"}, kind==="ai"?"ÍRIS":kind==="me"?"Você":"Aviso"), t)); log.scrollTop = log.scrollHeight; return t; }
 function renderChat(){
