@@ -8,6 +8,43 @@ const whenFmt = new Intl.DateTimeFormat("pt-BR",{ timeZone:TZ, day:"2-digit", mo
 const whenOf = iso => { try { return whenFmt.format(new Date(iso)); } catch { return ""; } };
 let apBusy = false;
 
+function proposalDetails(p){
+  const a = p.payload || {}, out = [];
+  const add = (label, value) => { if (value !== undefined && value !== null && String(value).trim() !== "") out.push(label + ": " + String(value)); };
+  switch (p.kind) {
+    case "registrar_lancamento":
+      add("Tipo", a.tipo === "entrada" ? "Entrada" : "Gasto");
+      add("Valor", a.valor);
+      add("Descrição", a.descricao);
+      add("Categoria", a.categoria);
+      add("Pagamento", a.forma);
+      add("Data", a.data);
+      if (a.forma === "credito") { add("Parcelas", a.parcelas); add("Cartão", a.cartao); }
+      break;
+    case "criar_evento":
+      add("Título", a.titulo); add("Data", a.data);
+      add("Horário", a.inicio ? a.inicio + (a.fim ? " às " + a.fim : "") : "Dia inteiro");
+      add("Local", a.local);
+      break;
+    case "adicionar_item":
+      add("Título", a.titulo); add("Tipo", a.tipo); add("Área", a.area); add("Data", a.data);
+      break;
+    case "concluir_item":
+      add("Item", p.title);
+      break;
+    case "definir_foco":
+      add("Itens no novo foco", Array.isArray(a.ids) ? a.ids.length : 0);
+      break;
+    case "adicionar_etapas":
+      add("Objetivo", p.title);
+      add("Etapas", Array.isArray(a.etapas) ? a.etapas.join(" · ") : "");
+      break;
+    default:
+      if (p.title) add("Ação", p.title);
+  }
+  return out;
+}
+
 async function renderApprovals(){
   const v = $("v-aprovacoes"); if (!v || !window.irisPermissions || !window.irisSb) return;
   if (!v.childElementCount) v.append(h("div",{class:"empty"},"Carregando…"));
@@ -28,7 +65,9 @@ async function renderApprovals(){
     for (const p of data.pending) ul.append(h("li",{class:"item ap"},
       h("div",{style:"min-width:0"}, h("span",{class:"ttl",style:"text-decoration:none;color:var(--ink)"}, p.title),
         h("div",{class:"meta"}, `${ORIGIN_LABEL[p.origin] || p.origin} · ${whenOf(p.created_at)}`),
-        p.reason ? h("div",{class:"meta"}, p.reason) : null),
+        p.reason ? h("div",{class:"meta"}, p.reason) : null,
+        ...proposalDetails(p).map(line => h("div",{class:"meta"}, line)),
+        h("div",{class:"meta"}, "Risco: " + (p.risk || "não classificado"))),
       h("div",{class:"row-end",style:"margin-top:0;flex-wrap:wrap"},
         h("button",{class:"btn ghost",type:"button",onclick:e => decideProposal(p, false, e.currentTarget)},"Recusar"),
         h("button",{class:"btn olive",type:"button",onclick:e => decideProposal(p, true, e.currentTarget)},"Aprovar"))));
