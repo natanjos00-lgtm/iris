@@ -164,3 +164,9 @@ test("falha ao consultar o histórico não é exibida como histórico vazio", as
   const api = setupReadFailure("audit_log");
   await assert.rejects(api.history(20), /histórico de atividades/);
 });
+
+
+test("falha na contagem preserva o estado anterior do indicador", async () => {
+  const api = setupReadFailure("proposals");
+  assert.equal(await api.count(), null);
+});
