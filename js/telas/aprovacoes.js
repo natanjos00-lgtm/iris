@@ -116,7 +116,8 @@ async function decideProposal(p, approve, btn){
 
 async function refreshApprovalsBadge(){
   if (!window.irisPermissions || !window.irisSb) return;
-  const n = await irisPermissions.count(); const b = $("apN");
+  const n = await irisPermissions.count(); if (n === null) return;
+  const b = $("apN");
   if (b) { b.textContent = n ? String(n) : ""; b.hidden = !n; }
 }
 addEventListener("iris:aprovacoes", () => { refreshApprovalsBadge(); if (current === "aprovacoes") renderApprovals(); });
