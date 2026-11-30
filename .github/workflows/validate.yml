@@ -33,6 +33,8 @@ jobs:
           done < <(find js -type f -name '*.js' ! -path 'js/vendor/*' -print0)
           node --check adapter.js
           node --check config.js
+      - name: Testes automatizados de privacidade
+        run: node --test tests/*.test.cjs
 
   edge-functions:
     name: Verificar funções Supabase
