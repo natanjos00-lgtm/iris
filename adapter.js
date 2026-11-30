@@ -125,8 +125,34 @@
     function onSnapshot(ok, fail) {
       const l = { async run() { try { ok(snapOf(await fetchAll())); } catch (e) { if (fail) fail(e); } } };
       listeners.add(l); l.run();
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) l.run(); });
-      return () => listeners.delete(l);
+      let channel = null, connecting = false, active = true;
+      async function connectRealtime() {
+        if (!active || channel || connecting) return;
+        connecting = true;
+        try {
+          const uid = await userId;
+          if (!active) return;
+          const ch = sb.channel("iris-" + name + "-" + uid)
+            .on("postgres_changes", { event:"*", schema:"public", table:name, filter:"user_id=eq." + uid }, () => l.run())
+            .subscribe(status => {
+              if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+                if (channel === ch) channel = null;
+              }
+            });
+          channel = ch;
+        } catch {}
+        finally { connecting = false; }
+      }
+      const onVisible = () => {
+        if (!document.hidden) { l.run(); connectRealtime(); }
+      };
+      document.addEventListener("visibilitychange", onVisible);
+      connectRealtime();
+      return () => {
+        active = false; listeners.delete(l);
+        document.removeEventListener("visibilitychange", onVisible);
+        if (!listeners.size && channel) sb.removeChannel(channel);
+      };
     }
     return { doc, onSnapshot };
   }
