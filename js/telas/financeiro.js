@@ -383,20 +383,38 @@ function renderFaturaDrafts(){
 }
 async function importFaturas(ids){
   document.querySelectorAll("#fatOut button").forEach(b => b.disabled = true);
-  let total = 0, nf = 0, lastMonth = null;
+  let total = 0, nf = 0, failed = 0, lastMonth = null;
   for (const id of ids) {
     const d = faturaDrafts.find(x => x.id === id); if (!d) continue;
     let cardName = d.cardSel;
-    if (!cardName) { cardName = d.cartao || "Cartão"; if (!(fincfg.cards || []).some(c => c.name === cardName)) {
-      const dueDay = d.venc ? +d.venc.slice(8) : null;
-      await cfgSave({ cards:[...(fincfg.cards || []), { id:newId(), name:cardName, limit:d.limite || 0, dueDay, closingDay: dueDay ? (((dueDay + 23) % 30) || 30) : null }] }, true); } }
-    for (const l of d.lines) { if (!l.on) continue;
-      if (l.amount < 0) await txAdd({ type:"entrada", amount:-l.amount, desc:"Estorno: " + l.desc, cat:"Outras entradas", method:"credito", card:cardName, date:l.date, month:d.month, source:"fatura" });
-      else await txAdd({ type:"saida", amount:l.amount, desc:l.desc, cat:l.cat, method:"credito", card:cardName, date:l.date, month:d.month, inst: l.k && l.n && l.n > 1 ? { k:l.k, n:l.n } : null, source:"fatura" });
-      total++; }
-    faturaDrafts = faturaDrafts.filter(x => x.id !== id); nf++; lastMonth = d.month;
+    if (!cardName) {
+      cardName = d.cartao || "Cartão";
+      if (!(fincfg.cards || []).some(c => c.name === cardName)) {
+        const dueDay = d.venc ? +d.venc.slice(8) : null;
+        const saved = await cfgSave({ cards:[...(fincfg.cards || []), { id:newId(), name:cardName, limit:d.limite || 0, dueDay, closingDay: dueDay ? (((dueDay + 23) % 30) || 30) : null }] }, true);
+        if (!saved) { failed++; continue; }
+      }
+    }
+    let savedInDraft = 0, failedInDraft = 0;
+    for (const l of d.lines) {
+      if (!l.on) continue;
+      const result = l.amount < 0
+        ? await txAdd({ type:"entrada", amount:-l.amount, desc:"Estorno: " + l.desc, cat:"Outras entradas", method:"credito", card:cardName, date:l.date, month:d.month, source:"fatura" })
+        : await txAdd({ type:"saida", amount:l.amount, desc:l.desc, cat:l.cat, method:"credito", card:cardName, date:l.date, month:d.month, inst: l.k && l.n && l.n > 1 ? { k:l.k, n:l.n } : null, source:"fatura" });
+      if (result) { l.on = false; l.touched = true; savedInDraft++; total++; }
+      else failedInDraft++;
+    }
+    if (failedInDraft) {
+      failed += failedInDraft;
+      if (savedInDraft) { nf++; lastMonth = d.month; }
+      continue;
+    }
+    faturaDrafts = faturaDrafts.filter(x => x.id !== id);
+    nf++; lastMonth = d.month;
   }
-  toast(`${plural(total,"lançamento guardado","lançamentos guardados")} de ${plural(nf,"fatura","faturas")}.`);
+  if (total || failed) toast(failed
+    ? `${plural(total,"lançamento guardado","lançamentos guardados")}. ${plural(failed,"item não foi salvo","itens não foram salvos")}; mantive os pendentes no rascunho para tentar novamente.`
+    : `${plural(total,"lançamento guardado","lançamentos guardados")} de ${plural(nf,"fatura","faturas")}.`);
   if (!faturaDrafts.length) { finTab = "visao"; if (lastMonth) finMonth = lastMonth; }
   renderFin();
 }
