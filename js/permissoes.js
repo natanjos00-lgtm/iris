@@ -70,7 +70,9 @@
 
   async function list() {
     const pend = await sb().from("proposals").select("*").eq("status", "pendente").order("created_at", { ascending: false });
+    if (pend.error) throw new Error("não foi possível carregar as propostas pendentes");
     const done = await sb().from("proposals").select("*").neq("status", "pendente").order("created_at", { ascending: false }).limit(15);
+    if (done.error) throw new Error("não foi possível carregar as decisões recentes");
     return { pending: pend.data || [], recent: done.data || [] };
   }
   async function count() {
@@ -121,7 +123,8 @@
     return { ok: true, result };
   }
   async function history(limit) {
-    const { data } = await sb().from("audit_log").select("*").order("at", { ascending: false }).limit(limit || 20);
+    const { data, error } = await sb().from("audit_log").select("*").order("at", { ascending: false }).limit(limit || 20);
+    if (error) throw new Error("não foi possível carregar o histórico de atividades");
     return data || [];
   }
 
