@@ -85,14 +85,15 @@ async function txDel(id){
 }
 async function cfgSave(patch, quiet){
   fincfg = Object.assign({}, fincfg, patch);
-  if (finMeta) { try { await finMeta.doc("cfg").set(JSON.parse(JSON.stringify(fincfg))); } catch { toast("Não consegui salvar o planejamento."); return; } }
+  if (finMeta) { try { await finMeta.doc("cfg").set(JSON.parse(JSON.stringify(fincfg))); } catch { finLocal.save(); toast("Não consegui sincronizar o planejamento. Mantive uma cópia neste navegador."); return false; } }
   else finLocal.save();
   if (!quiet) toast("Planejamento salvo.");
   renderFinIfOpen();
 }
 async function anSave(m, text){
   finAn = Object.assign({}, finAn, { [m]: { text, at:new Date().toISOString() } });
-  if (finMeta) { try { await finMeta.doc("an-"+m).set(finAn[m]); } catch {} } else finLocal.save();
+  if (finMeta) { try { await finMeta.doc("an-"+m).set(finAn[m]); } catch { finLocal.save(); toast("Análise salva neste navegador, mas não foi sincronizada."); return false; } } else finLocal.save();
+  return true;
 }
 
 /* cálculos */
