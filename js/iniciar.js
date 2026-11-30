@@ -38,7 +38,7 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
       renderAll(); },
       () => { clearTimeout(fallback); col = null; local.load(); loaded = true; toast("Suas listas estão sendo guardadas só neste navegador por enquanto."); renderAll(); });
     finCol.onSnapshot(snap => { fintx = snap.docs.map(d => ({ id:d.id, ...d.data() })); migrateFinLocalTransactions(); renderFinIfOpen(); }, () => { finCol = null; finMeta = null; finLocal.load(); renderFinIfOpen(); });
-    const finMetaMigrationInFlight = new Set();
+    const finMetaMigrationInFlight = new Set(), finMetaMigrationAttempts = new Map();
     async function migrateLegacyFinMeta(key, value, successMessage, errorMessage) {
       if (finMetaMigrationInFlight.has(key)) return;
       finMetaMigrationInFlight.add(key);
@@ -47,10 +47,10 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
         if (successMessage) toast(successMessage);
       } catch {
         toast(errorMessage);
-        setTimeout(() => {
-          if (finMeta && !document.hidden) {
-            finMeta.onSnapshot; // keep retry scheduling tied to the next remote snapshot/visibility refresh
-          }
+        const attempts = (finMetaMigrationAttempts.get(key) || 0) + 1;
+        finMetaMigrationAttempts.set(key, attempts);
+        if (attempts < 3) setTimeout(() => {
+          if (finMeta && !document.hidden) migrateLegacyFinMeta(key, value, successMessage, errorMessage);
         }, 5000);
       } finally { finMetaMigrationInFlight.delete(key); }
     }
