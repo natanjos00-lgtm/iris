@@ -61,7 +61,7 @@ test("reset da conversa remove a contaminação persistida", () => {
 });
 
 
-function setupDecision(tool) {
+function setupDecision(tool, options = {}) {
   const proposal = { id: "proposal-1", kind: "acao", payload: {}, title: "Ação teste", status: "pendente" };
   const audit = [];
   const window = { irisSb: { from(table) {
@@ -81,6 +81,9 @@ function setupDecision(tool) {
       then(resolve, reject) {
         if (state.table === "proposals" && state.action === "update") {
           const matches = state.filters.every(([k, v]) => proposal[k] === v);
+          if (matches && options.failExecutedRecord && state.patch.status === "executada") {
+            return Promise.resolve({ error: { message: "falha de banco simulada" } }).then(resolve, reject);
+          }
           if (matches) Object.assign(proposal, state.patch);
           return Promise.resolve({ error: null }).then(resolve, reject);
         }
@@ -113,4 +116,20 @@ test("falha na execução fica registrada como falhou", async () => {
   assert.equal(result.ok, false);
   assert.equal(proposal.status, "falhou");
   assert.equal(proposal.result.erro, "falha simulada");
+});
+
+
+test("ação executada com falha ao salvar histórico fica incerta e não é repetida", async () => {
+  let executions = 0;
+  const { api, proposal } = setupDecision(
+    { name: "acao", execute: async () => { executions++; return { ok: true }; } },
+    { failExecutedRecord: true }
+  );
+  const first = await api.decide(proposal, true);
+  const second = await api.decide(proposal, true);
+  assert.equal(first.ok, false);
+  assert.equal(first.uncertain, true);
+  assert.equal(second.alreadyDecided, true);
+  assert.equal(executions, 1);
+  assert.equal(proposal.status, "incerta");
 });
