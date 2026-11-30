@@ -44,7 +44,8 @@ Deno.serve(async (req: Request) => {
 
   const now = new Date().toISOString();
   if (body.erro) {
-    await svc.from("connectors").update({ status: "erro", last_error: cut(body.erro, 300), last_sync_at: now }).eq("id", con.id);
+    const { error } = await svc.from("connectors").update({ status: "erro", last_error: cut(body.erro, 300), last_sync_at: now }).eq("id", con.id);
+    if (error) return json({ error: "connector_update_failed" }, 500);
     return json({ ok: true, registrado: "erro" });
   }
 
