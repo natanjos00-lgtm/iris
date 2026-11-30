@@ -43,7 +43,7 @@ jobs:
           const html = fs.readFileSync("index.html", "utf8");
           for (const match of html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/g)) {
             const raw = match[1];
-            if (/^(?:https?:)?\/\//i.test(raw) || /^(?:#|data:|javascript:)/i.test(raw)) continue;
+            if (raw.startsWith("http:") || raw.startsWith("https:") || raw.startsWith("//") || /^(?:#|data:|javascript:)/i.test(raw)) continue;
             const local = decodeURIComponent(raw.split(/[?#]/, 1)[0]).replace(/^\.\//, "");
             if (local && !fs.existsSync(path.resolve(local))) throw new Error("Referência local inexistente: " + raw);
           }
