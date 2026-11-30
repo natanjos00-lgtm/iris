@@ -73,9 +73,10 @@ Deno.serve(async (req: Request) => {
   const counts: Record<string, number> = {};
   for (const r of rows) counts[r.source] = (counts[r.source] ?? 0) + 1;
   const warnings = Array.isArray(body.avisos) ? body.avisos.slice(0, 6).map((x: unknown) => cut(x, 180)).filter(Boolean) : [];
-  await svc.from("connectors").update({
+  const { error: syncError } = await svc.from("connectors").update({
     status: "ok", last_error: warnings.length ? warnings.join(" | ").slice(0, 300) : null,
     last_sync_at: now, last_counts: counts
   }).eq("id", con.id);
+  if (syncError) return json({ error: "connector_update_failed" }, 500);
   return json({ ok: true, recebidos: rows.length, avisos: warnings.length });
 });
