@@ -61,13 +61,14 @@ async function migrateFinLocalTransactions(){
   if (!Array.isArray(legacy) || !legacy.length) return;
   finLocalMigrationRunning = true;
   let migrated = 0, failed = 0;
+  const seen = new Set(fintx.map(x => String(x.legacyId || "")));
   try {
     for (const old of legacy) {
       if (!old || !old.id) continue;
-      if (fintx.some(x => String(x.legacyId || "") === String(old.id))) continue;
+      if (seen.has(String(old.id))) continue;
       const { id, ...body } = old;
       const newId = await txAdd(Object.assign({}, body, { legacyId:String(id), source:body.source || "legacy-migration" }));
-      if (newId) migrated++; else { failed++; break; }
+      if (newId) { migrated++; seen.add(String(id)); } else { failed++; break; }
     }
     if (migrated) toast(`${migrated} lançamento(s) antigo(s) foram sincronizados.`);
     if (failed) toast("Alguns lançamentos antigos não foram sincronizados. A cópia original continua neste navegador.");
