@@ -109,14 +109,14 @@
           else {
             const spec = SPECS[name]; const row = {}; const extra = {};
             for (const [k, v] of Object.entries(patch)) { if (k === "id") continue; if (spec.toRow[k]) row[spec.toRow[k]] = v === undefined ? null : v; else extra[k] = v; }
-            if (Object.keys(extra).length) { const cur = await sb.from(spec.table).select("extra").eq("id", key).maybeSingle(); row.extra = Object.assign({}, cur.data && cur.data.extra, extra); }
-            const { error } = await sb.from(spec.table).update(row).eq("id", key); if (error) throw error;
+            if (Object.keys(extra).length) { const cur = await sb.from(spec.table).select("extra").eq("user_id", uid).eq("id", key).maybeSingle(); row.extra = Object.assign({}, cur.data && cur.data.extra, extra); }
+            const { error } = await sb.from(spec.table).update(row).eq("user_id", uid).eq("id", key); if (error) throw error;
           }
           await notify();
         },
         async delete() {
           const uid = await userId;
-          const q = name === "fin" ? sb.from("fin").delete().eq("user_id", uid).eq("key", key) : sb.from(SPECS[name].table).delete().eq("id", key);
+          const q = name === "fin" ? sb.from("fin").delete().eq("user_id", uid).eq("key", key) : sb.from(SPECS[name].table).delete().eq("user_id", uid).eq("id", key);
           const { error } = await q; if (error) throw error; await notify();
         }
       };
@@ -125,23 +125,31 @@
     function onSnapshot(ok, fail) {
       const l = { async run() { try { ok(snapOf(await fetchAll())); } catch (e) { if (fail) fail(e); } } };
       listeners.add(l); l.run();
-      let channel = null, connecting = false, active = true;
+      let channel = null, connecting = false, active = true, retryTimer = null;
       async function connectRealtime() {
         if (!active || channel || connecting) return;
         connecting = true;
         try {
           const uid = await userId;
           if (!active) return;
-          const ch = sb.channel("iris-" + name + "-" + uid)
-            .on("postgres_changes", { event:"*", schema:"public", table:name, filter:"user_id=eq." + uid }, () => l.run())
-            .subscribe(status => {
-              if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-                if (channel === ch) channel = null;
-              }
-            });
+          const ch = sb.channel("iris-" + name + "-" + uid + "-" + uuid());
           channel = ch;
-        } catch {}
-        finally { connecting = false; }
+          ch.on("postgres_changes", { event:"*", schema:"public", table:name, filter:"user_id=eq." + uid }, () => {
+            if (active) l.run();
+          }).subscribe(status => {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              if (channel === ch) channel = null;
+              if (active && !document.hidden && retryTimer === null) {
+                retryTimer = setTimeout(() => { retryTimer = null; connectRealtime(); }, 3000);
+              }
+            }
+          });
+        } catch {
+          channel = null;
+          if (active && !document.hidden && retryTimer === null) {
+            retryTimer = setTimeout(() => { retryTimer = null; connectRealtime(); }, 3000);
+          }
+        } finally { connecting = false; }
       }
       const onVisible = () => {
         if (!document.hidden) { l.run(); connectRealtime(); }
@@ -151,6 +159,7 @@
       return () => {
         active = false; listeners.delete(l);
         document.removeEventListener("visibilitychange", onVisible);
+        if (retryTimer !== null) clearTimeout(retryTimer);
         if (channel) { sb.removeChannel(channel); channel = null; }
       };
     }
