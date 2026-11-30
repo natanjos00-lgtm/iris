@@ -10,7 +10,9 @@ async function addItem(data){
   const it = Object.assign({ title:"", area:KIND_AREA[data.kind]||"pessoal", kind:"tarefa", date:null, focus:false, done:false, doneAt:null, steps:[], doneDates:[], createdAt:new Date().toISOString() }, data);
   it.title = String(it.title).trim().slice(0,240); if (!it.title) return null;
   if (col) { try { const ref = col.doc(); await ref.set(it); return ref.id; } catch(e){ toast(e && e.code === "quota_exceeded" ? "Espaço cheio. Apague itens antigos para liberar." : "Não consegui salvar agora. Tente de novo."); return null; } }
-  const id = newId(); items.push({ id, ...it }); local.save(); renderAll(); return id;
+  const id = newId(); const saved = { id, ...it }; items.push(saved);
+  try { local.save(); renderAll(); return id; }
+  catch { items = items.filter(x => x.id !== id); toast("Não consegui salvar agora. Tente de novo."); return null; }
 }
 async function updateItem(id, patch){
   if (col) {
@@ -19,7 +21,10 @@ async function updateItem(id, patch){
   }
   const it = items.find(x => x.id === id);
   if (!it) return false;
-  Object.assign(it, patch); local.save(); renderAll(); return true;
+  const previous = { ...it };
+  Object.assign(it, patch);
+  try { local.save(); renderAll(); return true; }
+  catch { Object.assign(it, previous); toast("Não consegui salvar a alteração."); return false; }
 }
 async function removeItem(id){
   const it = items.find(x => x.id === id); if (!it) return false;
@@ -117,12 +122,18 @@ async function txAdd(t){
   body.desc = String(body.desc||"").trim().slice(0,160) || (body.type === "entrada" ? "Entrada" : "Gasto");
   if (!body.month) body.month = ym(body.date);
   if (finCol) { try { const id = body.legacyId ? await legacyTransactionUuid(body.legacyId) : null; const r = finCol.doc(id || undefined); await r.set(body); return r.id; } catch (e) { toast(e && e.code === "quota_exceeded" ? "O espaço de dados encheu. Apague lançamentos antigos." : "Não consegui salvar o lançamento."); return null; } }
-  const id = newId(); fintx.push({ id, ...body }); finLocal.save(); renderFinIfOpen(); return id;
+  const id = newId(); const saved = { id, ...body }; fintx.push(saved);
+  try { finLocal.save(); renderFinIfOpen(); return id; }
+  catch { fintx = fintx.filter(x => x.id !== id); toast("Não consegui salvar o lançamento neste navegador."); return null; }
 }
 async function txUpdate(id, patch){
   const t = fintx.find(x => x.id === id); if (!t) return false;
   if (finCol) { try { await finCol.doc(id).update(patch); } catch { toast("Não consegui salvar a mudança."); return false; } Object.assign(t, patch); }
-  else { Object.assign(t, patch); finLocal.save(); }
+  else {
+    const previous = { ...t };
+    Object.assign(t, patch);
+    try { finLocal.save(); } catch { Object.assign(t, previous); toast("Não consegui salvar a mudança neste navegador."); return false; }
+  }
   return true;
 }
 /* mudar a categoria de um gasto; numa compra parcelada, muda também as outras parcelas já lançadas dela */
