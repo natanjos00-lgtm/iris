@@ -21,7 +21,7 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
       if (!migrated) { migrated = true; const old = store.get("iris.items", []); if (snap.empty && old.length && !store.get("iris.migrated", false)) { store.set("iris.migrated", true); for (const it of old) { const { id, ...b } = it; try { await col.doc().set(b); } catch {} } toast("Trouxe suas listas deste navegador para o seu espaço."); } }
       renderAll(); },
       () => { clearTimeout(fallback); col = null; local.load(); loaded = true; toast("Suas listas estão sendo guardadas só neste navegador por enquanto."); renderAll(); });
-    finCol.onSnapshot(snap => { fintx = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderFinIfOpen(); }, () => { finCol = null; finMeta = null; finLocal.load(); renderFinIfOpen(); });
+    finCol.onSnapshot(snap => { fintx = snap.docs.map(d => ({ id:d.id, ...d.data() })); migrateFinLocalTransactions(); renderFinIfOpen(); }, () => { finCol = null; finMeta = null; finLocal.load(); renderFinIfOpen(); });
     let motoMigrationStarted = false;
     finMeta.onSnapshot(snap => {
       const hasRemoteMoto = snap.docs.some(d => d.id === "moto");
