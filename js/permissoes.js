@@ -76,7 +76,11 @@
     return { pending: pend.data || [], recent: done.data || [] };
   }
   async function count() {
-    try { const { count: n } = await sb().from("proposals").select("id", { count: "exact", head: true }).eq("status", "pendente"); return n || 0; } catch { return 0; }
+    try {
+      const { count: n, error } = await sb().from("proposals").select("id", { count: "exact", head: true }).eq("status", "pendente");
+      if (error) return null;
+      return n || 0;
+    } catch { return null; }
   }
   async function decide(p, approve) {
     if (!p || !p.id) throw new Error("proposta inválida");
