@@ -82,7 +82,7 @@ function motoFuelPanel(){
       </div>
     </div>
     ${F.list.length ? `<ul class="mt-fills">${F.list.slice(-6).reverse().map(x => `<li><span>${new Date(x.d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span><span>${mtN(x.l, 1)} L${x.full ? " ✓" : ""}</span><span>${brl(x.v)}</span><span>${mtN(x.km)} km</span><button type="button" class="mt-del" data-id="${mtEsc(x.id)}" aria-label="Apagar abastecimento de ${new Date(x.d + "T12:00:00").toLocaleDateString("pt-BR")}">×</button></li>`).join("")}</ul>` : ""}`;
-  el.querySelectorAll(".mt-del").forEach(b => b.addEventListener("click", async () => { const fuel = moto.fuel.find(x => x.id === b.dataset.id); if (!fuel) return; if (fuel.finTxId || fuel.id) { try { const removed = await txDel(fuel.finTxId || ("moto-" + fuel.id)); if (removed === false) { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } catch { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } moto.fuel = moto.fuel.filter(x => x.id !== b.dataset.id); await motoSave(); motoFuelPanel(); motoTankLevel(); }));
+  el.querySelectorAll(".mt-del").forEach(b => b.addEventListener("click", async () => { const fuel = moto.fuel.find(x => x.id === b.dataset.id); if (!fuel) return; const linked = fuel.finTxId ? fintx.find(x => x.id === fuel.finTxId) : fintx.find(x => x.motoFuelId === fuel.id); if (linked) { try { const removed = await txDel(linked.id); if (removed === false) { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } catch { toast("Não consegui remover o lançamento financeiro vinculado; o abastecimento foi mantido."); return; } } moto.fuel = moto.fuel.filter(x => x.id !== b.dataset.id); await motoSave(); motoFuelPanel(); motoTankLevel(); }));
 }
 async function motoAddFuel(e){
   e.preventDefault();
@@ -94,12 +94,14 @@ async function motoAddFuel(e){
   await motoSave();
   if (fin && v && typeof txAdd === "function") {
     const fuel = moto.fuel.find(x => x.id === id);
-    const txId = "moto-" + id;
-    const txBody = { type:"saida", amount:v, desc:"Gasolina · moto", cat:"Transporte", date:d, source:"moto", motoFuelId:id, method:"pix" };
     try {
-      if (typeof finCol !== "undefined" && finCol) await finCol.doc(txId).set(Object.assign({ month:ym(d), card:null, inst:null, fixedId:null, createdAt:new Date().toISOString() }, txBody));
-      else { const exists = fintx.some(x => x.id === txId); if (!exists) { fintx.push({ id:txId, ...txBody, month:ym(d), card:null, inst:null, fixedId:null, createdAt:new Date().toISOString() }); finLocal.save(); renderFinIfOpen(); } }
-      fuel.finTxId = txId; await motoSave();
+      let linked = fintx.find(x => x.motoFuelId === id);
+      if (!linked) {
+        const txId = await txAdd({ type:"saida", amount:v, desc:"Gasolina · moto", cat:"Transporte", date:d, source:"moto", motoFuelId:id, method:"pix" });
+        if (!txId) throw new Error("finance-save-failed");
+        linked = { id:txId };
+      }
+      if (fuel) { fuel.finTxId = linked.id; await motoSave(); }
     } catch { toast("Abastecimento salvo, mas não consegui confirmar o lançamento financeiro. Tente sincronizar novamente."); }
   }
   $("mfV").value = ""; $("mfL").value = ""; $("mfK").value = "";
