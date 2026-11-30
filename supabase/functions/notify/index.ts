@@ -99,7 +99,8 @@ async function digest(uid: string, C: Record<string, string>) {
   if (tmw.length) lines.push(`Amanhã: ${tmw.slice(0, 2).map((i) => i.title).join(", ")}.`);
   for (const c of (fincfg.cards ?? [])) if (+c.dueDay) { const d = daysUntilDay(+c.dueDay, today); if (d <= 3) lines.push(`Fatura do ${c.name} vence ${inDays(d)}.`); }
   const ym = today.slice(0, 7);
-  const { data: paid } = await svc.from("fintx").select("fixed_id").eq("user_id", uid).eq("month", ym).not("fixed_id", "is", null);
+  const { data: paid, error: paidError } = await svc.from("fintx").select("fixed_id").eq("user_id", uid).eq("month", ym).not("fixed_id", "is", null);
+  if (paidError) throw new Error("não foi possível consultar os pagamentos recorrentes");
   const paidSet = new Set((paid ?? []).map((p) => p.fixed_id));
   for (const f of (fincfg.fixed ?? [])) if (+f.day && f.freq !== "semanal" && !paidSet.has(f.id)) { const d = daysUntilDay(+f.day, today); if (d <= 2 && +f.day >= +today.slice(8)) lines.push(`${f.desc} vence ${inDays(d)}.`); }
   if (!lines.length) return { sent: false, reason: "nada para avisar" };
