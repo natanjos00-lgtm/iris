@@ -51,6 +51,19 @@ test("OAuth rejeita resposta sem token", () => {
   assert.equal(values.get("iris.gerr"), "sem_token");
 });
 
+test("OAuth usa expiração segura quando expires_in é inválido", () => {
+  const { values } = callback({ hash: "#state=state-ok&access_token=token-123&expires_in=-30" });
+  const token = JSON.parse(values.get("iris.gtok"));
+  assert.equal(token.tok, "token-123");
+  assert.ok(token.exp > Date.now());
+});
+
+test("OAuth usa expiração padrão quando expires_in não é numérico", () => {
+  const { values } = callback({ hash: "#state=state-ok&access_token=token-123&expires_in=abc" });
+  const token = JSON.parse(values.get("iris.gtok"));
+  assert.ok(token.exp > Date.now());
+});
+
 test("o state OAuth é gerado com nonce criptograficamente seguro", () => {
   const source = fs.readFileSync("js/integracoes/google.js", "utf8");
   const start = source.indexOf("function gRedirect(pending){");
