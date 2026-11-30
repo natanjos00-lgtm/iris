@@ -29,6 +29,14 @@ function daysUntilDay(day: number, today: string) {
   return Math.round((target - base) / 864e5);
 }
 
+async function claimNotif(key: string) {
+  const { error } = await svc.from("notif_log").insert({ key });
+  return !error; // chave primária única: só uma execução pode reservar o aviso
+}
+async function releaseNotif(key: string) {
+  await svc.from("notif_log").delete().eq("key", key);
+}
+
 async function cfg() {
   const { data } = await svc.from("push_cfg").select("key,value");
   const o: Record<string, string> = {}; for (const r of data ?? []) o[r.key] = r.value; return o;
@@ -95,10 +103,9 @@ async function soon(uid: string, C: Record<string, string>) {
     const [h, m] = String(e.time).split(":").map(Number); const diff = h * 60 + m - nowM;
     if (diff > 0 && diff <= 60) {
       const key = `soon:${uid}:${today}:${e.time}:${String(e.title).slice(0, 40)}`;
-      const { data: seen } = await svc.from("notif_log").select("key").eq("key", key).maybeSingle();
-      if (seen) continue;
-      await svc.from("notif_log").insert({ key });
+      if (!(await claimNotif(key))) continue;
       const r = await sendTo(uid, { title: `Daqui a ${diff} min`, body: `${e.time} · ${e.title}${e.location ? "\n" + e.location : ""}`, url: "./", tag: "soon" }, C);
+      if (!r.ok) await releaseNotif(key);
       out.push({ e: e.title, ...r });
     }
   }
@@ -130,9 +137,9 @@ async function rotina(uid: string, C: Record<string, string>) {
     const [h, m] = String(a.hora).split(":").map(Number); const diff = nowM - (h * 60 + m);
     if (diff < 0 || diff > 6) continue;
     const key = `rotina:${uid}:${today}:${a.id}`;
-    const { data: seen } = await svc.from("notif_log").select("key").eq("key", key).maybeSingle(); if (seen) continue;
-    await svc.from("notif_log").insert({ key });
+    if (!(await claimNotif(key))) continue;
     const r = await sendTo(uid, { title: fill(a.titulo), body: fill(a.texto), url: "./", tag: "rotina-" + a.id }, C);
+    if (!r.ok) await releaseNotif(key);
     out.push({ id: a.id, ...r });
   }
   return { sent: out.length > 0, out, banco };
@@ -157,6 +164,8 @@ Deno.serve(async (req: Request) => {
   }
   const mode = String(body.mode ?? "");
   const cronH = req.headers.get("x-cron-secret");
+  if (cronH && !["digest", "soon", "rotina"].includes(mode)) return json({ error: "mode" }, 400);
+  if (!cronH && !["test", "digest_now"].includes(mode)) return json({ error: "mode" }, 400);
 
   if (cronH) {
     if (cronH !== C.cron_secret) return json({ error: "forbidden" }, 403);
@@ -167,9 +176,10 @@ Deno.serve(async (req: Request) => {
       try {
         if (mode === "digest") {
           const key = `digest:${uid}:${spDay(Date.now())}`;
-          const { data: seen } = await svc.from("notif_log").select("key").eq("key", key).maybeSingle();
-          if (seen) { res.push({ uid, skipped: "já enviado hoje" }); continue; }
-          const r = await digest(uid, C); if (r.sent) await svc.from("notif_log").insert({ key }); res.push({ uid, ...r });
+          if (!(await claimNotif(key))) { res.push({ uid, skipped: "já enviado ou em processamento hoje" }); continue; }
+          const r = await digest(uid, C);
+          if (!r.sent || !r.ok) await releaseNotif(key);
+          res.push({ uid, ...r });
         } else if (mode === "soon") res.push({ uid, ...(await soon(uid, C)) });
         else if (mode === "rotina") res.push({ uid, ...(await rotina(uid, C)) });
       } catch (e) { res.push({ uid, error: String(e).slice(0, 120) }); }
