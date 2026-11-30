@@ -97,8 +97,12 @@ function openCalDialog(pre){
     if (!allDay && (!start || !end || end <= start)) { err.hidden = false; err.textContent = "O horário de término precisa ser depois do início."; return; }
     $("evGo").disabled = true; $("evGo").textContent = "Criando…";
     try { await createEvent({ title, date, start, end, allDay, location:$("evL").value.trim(), itemId:pre.itemId });
-      if (pre.itemId) await updateItem(pre.itemId, { onCal:true, date });
-      close(); toast("Evento criado no Google Agenda."); }
+      let linked = true;
+      if (pre.itemId) linked = await updateItem(pre.itemId, { onCal:true, date });
+      close();
+      toast(linked
+        ? "Evento criado no Google Agenda."
+        : "O evento foi criado na agenda, mas não consegui atualizar a tarefa na ÍRIS. Confira a conexão."); }
     catch (x) { if (x && x.code === "redirect") { $("evGo").textContent = "Abrindo o Google…"; return; }
       err.hidden = false; err.textContent = x.code === "no_client" || x.code === "no_gis" ? "O Google não carregou. Recarregue a página e tente de novo." : x.code === "popup_closed" || x.code === "access_denied" ? "A permissão do Google Agenda não foi dada." : x.code === "popup_failed_to_open" ? "O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo." : x.code === "cal_api" ? "A API do Google Agenda não está ligada no Google Cloud (Ativar em APIs e serviços)." : x.code === "cal_scope" ? "Faltou a permissão de criar eventos. Toque em Criar evento de novo e aceite no Google." : x.code === "http_403" ? "O Google Agenda recusou" + (x.detail ? ": " + x.detail : ". Confira a API do Google Agenda no Google Cloud.") : x.code === "http_401" ? "A permissão expirou. Tente de novo." : x.code === "approval_required" ? "O claude.ai precisa da sua permissão para criar eventos. Tente de novo e permita." : x.code === "server_unavailable" || x.code === "upstream_error" ? "A agenda não confirmou. Confira no Google Agenda antes de tentar de novo, para não duplicar." : calErr(x.code) + (x && x.code ? " (código: " + x.code + ")" : "");
       $("evGo").disabled = false; $("evGo").textContent = "Criar evento"; }
