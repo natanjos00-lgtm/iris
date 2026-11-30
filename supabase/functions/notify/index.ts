@@ -143,7 +143,18 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const C = await cfg();
   if (!C.vapid_private) return json({ error: "no_cfg" }, 500);
-  const body = await req.json().catch(() => ({}));
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLength > 32 * 1024) return json({ error: "payload_too_large" }, 413);
+  const rawBody = await req.text();
+  if (rawBody.length > 32 * 1024) return json({ error: "payload_too_large" }, 413);
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(rawBody || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "invalid_body" }, 400);
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
   const mode = String(body.mode ?? "");
   const cronH = req.headers.get("x-cron-secret");
 
