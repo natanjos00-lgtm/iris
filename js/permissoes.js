@@ -113,6 +113,7 @@
       .eq("id", p.id).eq("status", "aprovada");
     if (saveError) {
       const msg = "A ação foi executada, mas não consegui confirmar o registro no histórico. Confira o destino antes de tentar novamente.";
+      await sb().from("proposals").update({ status: "incerta", executed_at: new Date().toISOString(), result: { aviso: msg } }).eq("id", p.id).eq("status", "aprovada");
       await audit("sistema", "registro_incerto:" + p.kind, p.id, { erro: String(saveError.message || saveError).slice(0, 180) });
       return { ok: false, uncertain: true, error: msg, result };
     }
