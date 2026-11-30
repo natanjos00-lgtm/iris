@@ -94,19 +94,30 @@
     }
     await audit("natalia", "aprovou", p.id, { title: p.title });
     const tool = (typeof TOOLS !== "undefined" ? TOOLS : []).find(t => t.name === p.kind);
+    let result;
     try {
       if (!tool) throw new Error("ação não disponível nesta versão da ÍRIS");
-      const result = await tool.execute(p.payload || {}, { preapproved: true });
-      const { error } = await sb().from("proposals").update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} }).eq("id", p.id).eq("status", "aprovada");
-      if (error) throw error;
-      await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
-      return { ok: true, result };
+      result = await tool.execute(p.payload || {}, { preapproved: true });
     } catch (e) {
       const msg = String((e && (e.message || e.code)) || e || "falhou");
-      await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id).eq("status", "aprovada");
+      try {
+        await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id).eq("status", "aprovada");
+      } catch {}
       await audit("sistema", "falhou:" + p.kind, p.id, { erro: msg });
       return { ok: false, error: msg };
     }
+    // A ação já aconteceu. Se só o registro falhar, nunca a classifique como falha
+    // executável novamente: isso poderia induzir a usuária a repetir um efeito externo.
+    const { error: saveError } = await sb().from("proposals")
+      .update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} })
+      .eq("id", p.id).eq("status", "aprovada");
+    if (saveError) {
+      const msg = "A ação foi executada, mas não consegui confirmar o registro no histórico. Confira o destino antes de tentar novamente.";
+      await audit("sistema", "registro_incerto:" + p.kind, p.id, { erro: String(saveError.message || saveError).slice(0, 180) });
+      return { ok: false, uncertain: true, error: msg, result };
+    }
+    await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
+    return { ok: true, result };
   }
   async function history(limit) {
     const { data } = await sb().from("audit_log").select("*").order("at", { ascending: false }).limit(limit || 20);
