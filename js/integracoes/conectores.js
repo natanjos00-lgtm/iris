@@ -29,7 +29,8 @@ async function gerarTokenConector(kind){
   const dig = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   const token_hash = [...new Uint8Array(dig)].map(x => x.toString(16).padStart(2, "0")).join("");
   const sb = window.irisSb; const label = (CONECTORES[kind] || {}).label || kind;
-  const { data: ex } = await sb.from("connectors").select("id").eq("kind", kind).maybeSingle();
+  const { data: ex, error: lookupError } = await sb.from("connectors").select("id").eq("kind", kind).maybeSingle();
+  if (lookupError) throw lookupError;
   const r = ex ? await sb.from("connectors").update({ token_hash, status:"aguardando", last_error:null, label }).eq("id", ex.id)
                : await sb.from("connectors").insert({ kind, label, token_hash, status:"aguardando" });
   if (r.error) throw r.error;
