@@ -29,7 +29,15 @@ let moto = { km: 0, oilKm: 0, oilEvery: 4000, licenca: "", fuel: [] };
 try { moto = Object.assign(moto, JSON.parse(localStorage.getItem("iris.moto") || "{}")); } catch {}
 if (!Array.isArray(moto.fuel)) moto.fuel = [];
 function motoRemote(d){ if (!d) return; moto = Object.assign({}, moto, d); if (!Array.isArray(moto.fuel)) moto.fuel = []; try { localStorage.setItem("iris.moto", JSON.stringify(moto)); } catch {} if (current === "moto") { motoPanel(); motoFuelPanel(); } }
-async function motoSave(){ try { localStorage.setItem("iris.moto", JSON.stringify(moto)); } catch {} if (typeof finMeta !== "undefined" && finMeta) { try { await finMeta.doc("moto").set(JSON.parse(JSON.stringify(moto))); } catch {} } }
+async function motoSave(){
+  let localOk = false;
+  try { localStorage.setItem("iris.moto", JSON.stringify(moto)); localOk = true; } catch { toast("Não consegui gravar os dados da moto neste navegador."); }
+  if (typeof finMeta !== "undefined" && finMeta) {
+    try { await finMeta.doc("moto").set(JSON.parse(JSON.stringify(moto))); return true; }
+    catch { toast(localOk ? "Dados da moto mantidos neste navegador, mas a sincronização falhou." : "Falha ao salvar os dados da moto."); return false; }
+  }
+  return localOk;
+}
 const mtEsc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const mtN = (v, d = 0) => (+v || 0).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -159,7 +167,7 @@ function renderMoto(){
         <ul class="mt-plan">${MOTO_PLAN.map(p => `<li><b>${p[0]}</b><span>${p[1]}</span>${p[2] ? `<small>${p[2]}</small>` : ""}</li>`).join("")}</ul>
       </section>
       <p class="small muted mt-src">Dados do manual do proprietário Honda Lead 110.</p>`;
-    $("mtForm").addEventListener("submit", e => { e.preventDefault(); moto.km = +$("mtKm").value || 0; moto.oilKm = +$("mtOil").value || 0; moto.oilEvery = +$("mtEvery").value || 4000; moto.licenca = $("mtLic").value || ""; motoSave(); motoPanel(); motoFuelPanel(); motoTankLevel(); toast("Moto atualizada."); });
+    $("mtForm").addEventListener("submit", async e => { e.preventDefault(); moto.km = +$("mtKm").value || 0; moto.oilKm = +$("mtOil").value || 0; moto.oilEvery = +$("mtEvery").value || 4000; moto.licenca = $("mtLic").value || ""; const saved = await motoSave(); motoPanel(); motoFuelPanel(); motoTankLevel(); if (saved) toast("Moto atualizada."); });
     $("mfForm").addEventListener("submit", motoAddFuel);
     v.querySelectorAll(".mt-ctl .chip").forEach(b => b.addEventListener("click", () => motoView(b.dataset.v, b)));
   }
