@@ -24,6 +24,7 @@ function harness({ remote = false, deleteFails = false, restoreFails = false, lo
     renderAll: () => { state.renders++; },
     toast: (message, undo) => { state.messages.push(message); if (undo) state.undo = undo; }
   };
+  Object.defineProperty(state, "items", { get: () => sandbox.items });
   vm.runInNewContext(implementation, sandbox);
   return { removeItem: sandbox.removeItem, state };
 }
