@@ -15,6 +15,7 @@ function harness({ failDescriptions = [] } = {}) {
     { on:true, amount:40, desc:"Gasolina", cat:"Transporte", date:"2026-11-11" }
   ] };
   const state = { drafts:[draft], calls:[], messages:[], rendered:0, tab:"fatura", month:null };
+  const failures = new Set(failDescriptions);
   const sandbox = {
     document:{ querySelectorAll:()=>[] },
     faturaDrafts:state.drafts,
@@ -22,7 +23,7 @@ function harness({ failDescriptions = [] } = {}) {
     finTab:state.tab, finMonth:state.month,
     cfgSave:async()=>true,
     newId:()=>"new-card",
-    txAdd:async tx=>{ state.calls.push(tx.desc); return failDescriptions.includes(tx.desc) ? null : "saved-"+tx.desc; },
+    txAdd:async tx=>{ state.calls.push(tx.desc); if (failures.has(tx.desc)) { failures.delete(tx.desc); return null; } return "saved-"+tx.desc; },
     plural:(n,a,b)=> n+" "+(n===1?a:b),
     toast:m=>state.messages.push(m),
     renderFin:()=>{state.rendered++;},
