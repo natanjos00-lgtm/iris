@@ -186,8 +186,11 @@ async function resumeGoogle(){
   store.set("iris.g_gmail", true);
   loadGmail(false);
   if (pend.kind === "event" && pend.ev) {
-    try { await createEvent(pend.ev); }
-    catch (x) { toast("Não consegui criar o evento (código: " + ((x && x.code) || "erro") + ")."); }
+    try {
+      await createEvent(pend.ev);
+      const linked = !pend.ev.itemId || await updateItem(pend.ev.itemId, { onCal:true, date:pend.ev.date });
+      toast(linked ? "Evento criado no Google Agenda." : "Evento criado, mas a tarefa não foi atualizada na ÍRIS. Confira a conexão.");
+    } catch (x) { toast("Não consegui criar o evento (código: " + ((x && x.code) || "erro") + ")."); }
   }
 }
 function gForget(){ gToks.all = null; try { localStorage.removeItem("iris.gtok"); } catch {} }
