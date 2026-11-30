@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
   if (!u.user || (u.user.email ?? "").toLowerCase() !== ALLOWED) return json({ error: "forbidden" }, 403);
   if (mode === "test") {
     const r = await sendTo(u.user.id, { title: "ÍRIS", body: "Teste: os avisos estão funcionando neste aparelho.", url: "./", tag: "test" }, C);
-    return json({ ok: r.ok > 0, ...r });
+    return json({ ...r, ok: r.ok > 0 });
   }
   if (mode === "digest_now") { const r = await digest(u.user.id, C); return json({ ok: true, ...r }); }
   return json({ error: "mode" }, 400);
