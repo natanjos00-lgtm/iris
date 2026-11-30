@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
           const key = `digest:${uid}:${spDay(Date.now())}`;
           if (!(await claimNotif(key))) { res.push({ uid, skipped: "já enviado ou em processamento hoje" }); continue; }
           const r = await digest(uid, C);
-          if (!r.sent || !r.ok) await releaseNotif(key);
+          if (!r.sent || !("ok" in r) || r.ok <= 0) await releaseNotif(key);
           res.push({ uid, ...r });
         } else if (mode === "soon") res.push({ uid, ...(await soon(uid, C)) });
         else if (mode === "rotina") res.push({ uid, ...(await rotina(uid, C)) });
