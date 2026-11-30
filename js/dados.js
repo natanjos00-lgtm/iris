@@ -105,11 +105,25 @@ async function txUpdate(id, patch){
 }
 /* mudar a categoria de um gasto; numa compra parcelada, muda também as outras parcelas já lançadas dela */
 async function txSetCat(id, cat){
-  const t = fintx.find(x => x.id === id); if (!t || t.cat === cat) return;
+  const t = fintx.find(x => x.id === id); if (!t || t.cat === cat) return false;
   const sib = t.inst && t.inst.n > 1 ? fintx.filter(x => x.id !== id && x.type === t.type && x.inst && x.inst.n === t.inst.n && x.card === t.card && Math.abs(x.amount - t.amount) < 0.06 && normDesc(x.desc) === normDesc(t.desc)) : [];
-  let ok = await txUpdate(id, { cat }); for (const x of sib) ok = (await txUpdate(x.id, { cat })) && ok;
-  if (ok) toast(sib.length ? `Categoria trocada para ${cat}, nesta e nas outras parcelas.` : `Categoria trocada para ${cat}.`);
+  const targets = [t, ...sib].map(x => ({ id:x.id, previous:x.cat }));
+  const applied = [];
+  for (const x of targets) {
+    if (!await txUpdate(x.id, { cat })) {
+      let rollbackOk = true;
+      for (const done of applied.slice().reverse()) rollbackOk = (await txUpdate(done.id, { cat:done.previous })) && rollbackOk;
+      toast(rollbackOk
+        ? "Não consegui atualizar todas as parcelas. As alterações anteriores foram desfeitas."
+        : "A atualização ficou incompleta: não consegui desfazer todas as alterações. Confira as categorias das parcelas.");
+      renderFinIfOpen();
+      return false;
+    }
+    applied.push(x);
+  }
+  toast(sib.length ? `Categoria trocada para ${cat}, nesta e nas outras parcelas.` : `Categoria trocada para ${cat}.`);
   renderFinIfOpen();
+  return true;
 }
 async function txDel(id){
   const t = fintx.find(x => x.id === id); if (!t) return; const { id:_, ...b } = t;
