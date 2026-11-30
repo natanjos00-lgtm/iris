@@ -133,3 +133,34 @@ test("ação executada com falha ao salvar histórico fica incerta e não é rep
   assert.equal(executions, 1);
   assert.equal(proposal.status, "incerta");
 });
+
+
+function setupReadFailure(failedTable) {
+  const window = { irisSb: { from(table) {
+    const q = {
+      select() { return q; }, eq() { return q; }, neq() { return q; },
+      order() { return q; }, limit() { return q; },
+      then(resolve, reject) {
+        const result = table === failedTable
+          ? { data: null, error: { message: "falha de leitura simulada" } }
+          : { data: [], error: null };
+        return Promise.resolve(result).then(resolve, reject);
+      }
+    };
+    return q;
+  } } };
+  vm.runInNewContext(fs.readFileSync("js/permissoes.js", "utf8"), {
+    window, store: { get: () => false, set() {} }, Event: class Event {}, items: []
+  });
+  return window.irisPermissions;
+}
+
+test("falha ao consultar propostas não é exibida como central vazia", async () => {
+  const api = setupReadFailure("proposals");
+  await assert.rejects(api.list(), /propostas pendentes/);
+});
+
+test("falha ao consultar o histórico não é exibida como histórico vazio", async () => {
+  const api = setupReadFailure("audit_log");
+  await assert.rejects(api.history(20), /histórico de atividades/);
+});
