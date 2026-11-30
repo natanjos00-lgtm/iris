@@ -28,39 +28,40 @@ function harness({ failDescriptions = [] } = {}) {
     renderFin:()=>{state.rendered++;},
   };
   vm.runInNewContext(implementation,sandbox);
-  return { run:sandbox.importFaturas, state, sandbox };
+  return { run:sandbox.importFaturas, state, sandbox, drafts:()=>sandbox.faturaDrafts };
 }
 
 test("importFaturas mantém no rascunho apenas os lançamentos que falharam", async()=>{
-  const {run,state}=harness({failDescriptions:["Gasolina"]});
+  const {run,state,drafts}=harness({failDescriptions:["Gasolina"]});
   await run(["f1"]);
-  assert.equal(state.drafts.length,1);
-  assert.equal(state.drafts[0].lines[0].on,false);
-  assert.equal(state.drafts[0].lines[1].on,true);
+  assert.equal(drafts().length,1);
+  assert.equal(drafts()[0].lines[0].on,false);
+  assert.equal(drafts()[0].lines[1].on,true);
   assert.equal(state.messages.some(m=>m.includes("mantive os pendentes")),true);
 });
 
 test("nova tentativa não duplica o lançamento que já foi salvo", async()=>{
-  const {run,state}=harness({failDescriptions:["Gasolina"]});
+  const {run,state,drafts}=harness({failDescriptions:["Gasolina"]});
   await run(["f1"]);
   await run(["f1"]);
   assert.deepEqual(state.calls,["Mercado","Gasolina","Gasolina"]);
-  assert.equal(state.drafts.length,0);
+  assert.equal(drafts().length,0);
 });
 
 test("importFaturas não tenta lançar itens se o cartão não puder ser salvo", async()=>{
-  const {run,state,sandbox}=harness();
+  const {run,state,sandbox,drafts}=harness();
   sandbox.fincfg.cards=[];
+  drafts()[0].cardSel=null;
   sandbox.cfgSave=async()=>false;
   await run(["f1"]);
   assert.deepEqual(state.calls,[]);
-  assert.equal(state.drafts.length,1);
+  assert.equal(drafts().length,1);
   assert.equal(state.messages.some(m=>m.includes("não foi salvo")),true);
 });
 
 test("importFaturas remove o rascunho quando todos os itens selecionados salvam", async()=>{
-  const {run,state}=harness();
+  const {run,state,drafts}=harness();
   await run(["f1"]);
-  assert.equal(state.drafts.length,0);
+  assert.equal(drafts().length,0);
   assert.equal(state.messages.some(m=>m.includes("2 lançamentos guardados")),true);
 });
