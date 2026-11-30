@@ -81,6 +81,7 @@ async function txDel(id){
   if (finCol) { try { await finCol.doc(id).delete(); } catch { toast("Não consegui remover."); return; } }
   else { fintx = fintx.filter(x => x.id !== id); finLocal.save(); renderFinIfOpen(); }
   toast("Lançamento removido.", async () => { if (finCol) await finCol.doc(id).set(b); else { fintx.push(t); finLocal.save(); renderFinIfOpen(); } });
+  return true;
 }
 async function cfgSave(patch, quiet){
   fincfg = Object.assign({}, fincfg, patch);
