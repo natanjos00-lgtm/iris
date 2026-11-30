@@ -102,22 +102,26 @@ function occurrences(e: Ev, fromMs: number, toMs: number): number[] {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
   let row: any = null;
   const cronH = req.headers.get("x-cron-secret");
   if (cronH) {
     // chamada interna (avisos automáticos): confere o segredo guardado no banco
     const svc = createClient(Deno.env.get("SUPABASE_URL")!, svcKey);
-    const { data: c } = await svc.from("push_cfg").select("value").eq("key", "cron_secret").maybeSingle();
+    const { data: c, error: cfgError } = await svc.from("push_cfg").select("value").eq("key", "cron_secret").maybeSingle();
+    if (cfgError) return json({ error: "config_unavailable" }, 500);
     if (!c || c.value !== cronH) return json({ error: "forbidden" }, 403);
     const body = await req.json().catch(() => ({}));
     if (!body.user_id) return json({ error: "bad_request" }, 400);
     const r = await svc.from("fin").select("data").eq("user_id", body.user_id).eq("key", "agenda").maybeSingle();
+    if (r.error) return json({ error: "agenda_unavailable" }, 500);
     row = r.data;
   } else {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await sb.auth.getUser();
     if (!u.user) return json({ error: "forbidden" }, 403);
     const r = await sb.from("fin").select("data").eq("key", "agenda").maybeSingle();
+    if (r.error) return json({ error: "agenda_unavailable" }, 500);
     row = r.data;
   }
   const link = String(row?.data?.ics ?? "").trim();
@@ -125,9 +129,12 @@ Deno.serve(async (req: Request) => {
   let host = ""; try { const uu = new URL(link); if (uu.protocol !== "https:") throw 0; host = uu.hostname; } catch { return json({ error: "bad_ics" }); }
   if (!/(^|\.)(google\.com|outlook\.live\.com|office365\.com|outlook\.office365\.com|icloud\.com)$/.test(host)) return json({ error: "bad_host" });
 
-  const r = await fetch(link, { headers: { Accept: "text/calendar" } });
+  const r = await fetch(link, { headers: { Accept: "text/calendar" }, redirect: "manual" });
   if (!r.ok) return json({ error: "fetch", status: r.status });
+  const declaredLength = Number(r.headers.get("content-length") ?? 0);
+  if (declaredLength > 2 * 1024 * 1024) return json({ error: "ics_too_large" }, 413);
   const ics = await r.text();
+  if (ics.length > 2 * 1024 * 1024) return json({ error: "ics_too_large" }, 413);
   if (!ics.includes("BEGIN:VCALENDAR")) return json({ error: "not_ics" });
 
   const now = Date.now(); const today = spDay(now); const fromMs = now - 86400000; const toMs = now + 9 * 86400000;
