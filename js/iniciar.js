@@ -43,8 +43,22 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
       if (finMetaMigrationInFlight.has(key)) return;
       finMetaMigrationInFlight.add(key);
       try {
-        await finMeta.doc(key).set(value);
-        if (successMessage) toast(successMessage);
+        const ref = finMeta.doc(key);
+        let created = false;
+        if (db && typeof db.runTransaction === "function") {
+          created = await db.runTransaction(async tx => {
+            const current = await tx.get(ref);
+            if (current.exists) return false;
+            tx.set(ref, value);
+            return true;
+          });
+        } else {
+          const current = await ref.get();
+          if (current.exists) return;
+          await ref.set(value);
+          created = true;
+        }
+        if (created && successMessage) toast(successMessage);
       } catch {
         toast(errorMessage);
         const attempts = (finMetaMigrationAttempts.get(key) || 0) + 1;
