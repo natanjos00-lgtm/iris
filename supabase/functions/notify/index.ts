@@ -193,7 +193,8 @@ Deno.serve(async (req: Request) => {
 
   if (cronH) {
     if (cronH !== C.cron_secret) return json({ error: "forbidden" }, 403);
-    const { data: users } = await svc.from("push_subs").select("user_id");
+    const { data: users, error: usersError } = await svc.from("push_subs").select("user_id");
+    if (usersError) return json({ error: "subscriptions_unavailable" }, 500);
     const ids = [...new Set((users ?? []).map((u) => u.user_id))];
     const res: any[] = [];
     for (const uid of ids) {
