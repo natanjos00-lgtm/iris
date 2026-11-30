@@ -37,7 +37,8 @@ async function claimNotif(key: string) {
   throw new Error("não foi possível reservar a notificação: " + String(error.message ?? error).slice(0, 160));
 }
 async function releaseNotif(key: string) {
-  await svc.from("notif_log").delete().eq("key", key);
+  const { error } = await svc.from("notif_log").delete().eq("key", key);
+  if (error) throw new Error("não foi possível liberar a notificação para nova tentativa");
 }
 
 async function cfg() {
@@ -116,9 +117,14 @@ async function soon(uid: string, C: Record<string, string>) {
     if (diff > 0 && diff <= 60) {
       const key = `soon:${uid}:${today}:${e.time}:${String(e.title).slice(0, 40)}`;
       if (!(await claimNotif(key))) continue;
-      const r = await sendTo(uid, { title: `Daqui a ${diff} min`, body: `${e.time} · ${e.title}${e.location ? "\n" + e.location : ""}`, url: "./", tag: "soon" }, C);
-      if (!r.ok) await releaseNotif(key);
-      out.push({ e: e.title, ...r });
+      try {
+        const r = await sendTo(uid, { title: `Daqui a ${diff} min`, body: `${e.time} · ${e.title}${e.location ? "\n" + e.location : ""}`, url: "./", tag: "soon" }, C);
+        if (!r.ok) await releaseNotif(key);
+        out.push({ e: e.title, ...r });
+      } catch (error) {
+        await releaseNotif(key);
+        throw error;
+      }
     }
   }
   return { sent: out.length > 0, out };
@@ -150,9 +156,14 @@ async function rotina(uid: string, C: Record<string, string>) {
     if (diff < 0 || diff > 6) continue;
     const key = `rotina:${uid}:${today}:${a.id}`;
     if (!(await claimNotif(key))) continue;
-    const r = await sendTo(uid, { title: fill(a.titulo), body: fill(a.texto), url: "./", tag: "rotina-" + a.id }, C);
-    if (!r.ok) await releaseNotif(key);
-    out.push({ id: a.id, ...r });
+    try {
+      const r = await sendTo(uid, { title: fill(a.titulo), body: fill(a.texto), url: "./", tag: "rotina-" + a.id }, C);
+      if (!r.ok) await releaseNotif(key);
+      out.push({ id: a.id, ...r });
+    } catch (error) {
+      await releaseNotif(key);
+      throw error;
+    }
   }
   return { sent: out.length > 0, out, banco };
 }
@@ -189,9 +200,14 @@ Deno.serve(async (req: Request) => {
         if (mode === "digest") {
           const key = `digest:${uid}:${spDay(Date.now())}`;
           if (!(await claimNotif(key))) { res.push({ uid, skipped: "já enviado ou em processamento hoje" }); continue; }
-          const r = await digest(uid, C);
-          if (!r.sent || !("ok" in r) || r.ok <= 0) await releaseNotif(key);
-          res.push({ uid, ...r });
+          try {
+            const r = await digest(uid, C);
+            if (!r.sent || !("ok" in r) || r.ok <= 0) await releaseNotif(key);
+            res.push({ uid, ...r });
+          } catch (error) {
+            await releaseNotif(key);
+            throw error;
+          }
         } else if (mode === "soon") res.push({ uid, ...(await soon(uid, C)) });
         else if (mode === "rotina") res.push({ uid, ...(await rotina(uid, C)) });
       } catch (e) { res.push({ uid, error: String(e).slice(0, 120) }); }
