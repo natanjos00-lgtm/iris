@@ -33,3 +33,21 @@ jobs:
           done < <(find js -type f -name '*.js' ! -path 'js/vendor/*' -print0)
           node --check adapter.js
           node --check config.js
+
+  edge-functions:
+    name: Verificar funções Supabase
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verificar TypeScript das funções
+        run: |
+          set -euo pipefail
+          for file in supabase/functions/*/index.ts; do
+            echo "Verificando $file"
+            deno check "$file"
+          done
