@@ -31,19 +31,24 @@ function daysUntilDay(day: number, today: string) {
 
 async function claimNotif(key: string) {
   const { error } = await svc.from("notif_log").insert({ key });
-  return !error; // chave primária única: só uma execução pode reservar o aviso
+  if (!error) return true;
+  // A chave primária é o mecanismo de exclusão mútua entre execuções concorrentes.
+  if (error.code === "23505") return false;
+  throw new Error("não foi possível reservar a notificação: " + String(error.message ?? error).slice(0, 160));
 }
 async function releaseNotif(key: string) {
   await svc.from("notif_log").delete().eq("key", key);
 }
 
 async function cfg() {
-  const { data } = await svc.from("push_cfg").select("key,value");
+  const { data, error } = await svc.from("push_cfg").select("key,value");
+  if (error) throw new Error("não foi possível carregar a configuração de notificações");
   const o: Record<string, string> = {}; for (const r of data ?? []) o[r.key] = r.value; return o;
 }
 
 async function sendTo(uid: string, payload: { title: string; body: string; url?: string; tag?: string }, C: Record<string, string>) {
-  const { data: subs } = await svc.from("push_subs").select("*").eq("user_id", uid);
+  const { data: subs, error } = await svc.from("push_subs").select("*").eq("user_id", uid);
+  if (error) throw new Error("não foi possível consultar os dispositivos cadastrados");
   let ok = 0, fail = 0; const errs: string[] = [];
   for (const s of subs ?? []) {
     try {
@@ -60,13 +65,20 @@ async function sendTo(uid: string, payload: { title: string; body: string; url?:
 async function events(uid: string, C: Record<string, string>): Promise<any[]> {
   try {
     const r = await fetch(`${URL_}/functions/v1/agenda`, { method: "POST", headers: { "Content-Type": "application/json", "x-cron-secret": C.cron_secret }, body: JSON.stringify({ user_id: uid }) });
-    const j = await r.json(); return Array.isArray(j.events) ? j.events : [];
-  } catch { return []; }
+    if (!r.ok) throw new Error("agenda indisponível (HTTP " + r.status + ")");
+    const j = await r.json();
+    if (!j || !Array.isArray(j.events)) throw new Error("resposta inválida da agenda");
+    return j.events;
+  } catch (e) {
+    throw new Error("não foi possível consultar a agenda: " + String(e).slice(0, 120));
+  }
 }
 
 async function dataFor(uid: string) {
-  const { data: items } = await svc.from("items").select("area,kind,title,date,done").eq("user_id", uid).eq("done", false);
-  const { data: finRows } = await svc.from("fin").select("key,data").eq("user_id", uid).in("key", ["cfg", "prefs", "rotina"]);
+  const { data: items, error: itemsError } = await svc.from("items").select("area,kind,title,date,done").eq("user_id", uid).eq("done", false);
+  if (itemsError) throw new Error("não foi possível consultar as tarefas");
+  const { data: finRows, error: finError } = await svc.from("fin").select("key,data").eq("user_id", uid).in("key", ["cfg", "prefs", "rotina"]);
+  if (finError) throw new Error("não foi possível consultar as configurações pessoais");
   const fincfg = finRows?.find((r) => r.key === "cfg")?.data ?? {}; const prefs = finRows?.find((r) => r.key === "prefs")?.data ?? {};
   const rotina = finRows?.find((r) => r.key === "rotina")?.data ?? null;
   return { items: items ?? [], fincfg, rotina, name: String(prefs.name || "Natália") };
