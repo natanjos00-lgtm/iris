@@ -52,7 +52,8 @@ Deno.serve(async (req: Request) => {
   const events = Array.isArray(body.events) ? body.events.slice(0, 200) : [];
   const rows = [];
   for (const e of events) {
-    const source = String(e?.source ?? "");
+    if (!e || typeof e !== "object" || Array.isArray(e)) continue;
+    const source = String(e.source ?? "");
     if (!SOURCES[source]) continue;
     const external_id = cut(e.external_id, 200);
     if (!external_id) continue;
