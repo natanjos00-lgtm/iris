@@ -194,9 +194,15 @@
   const priv = () => (window.irisPrivacy ? window.irisPrivacy.session() : { maskContents: c => c, maskDeep: v => v, unmask: t => t, unmaskDeep: v => v, mask: t => t });
   const sample = async (messages, opts = {}) => {
     const P = priv();
-    const G = window.irisPermissions ? window.irisPermissions.session(opts.origin) : null;
-    const contents = P.maskContents(toContents(messages));
     const tools = Array.isArray(opts.tools) && opts.tools.length ? opts.tools : null;
+    /* Segurança fail-closed: nunca executar ferramentas se o módulo de permissões
+       não estiver disponível. O script é carregado antes do adaptador no index.html;
+       esta verificação protege contra falha parcial de carregamento. */
+    if (tools && !window.irisPermissions) {
+      throw { code: "permissions_unavailable", message: "O sistema de permissões não está disponível. Nenhuma ação foi executada." };
+    }
+    const G = tools ? window.irisPermissions.session(opts.origin) : null;
+    const contents = P.maskContents(toContents(messages));
     for (let step = 0; step < 7; step++) {
       if (opts.signal && opts.signal.aborted) throw { code: "cancelled" };
       const d = await callFn("chat", { contents, tools: tools ? [{ functionDeclarations: declsOf(tools) }] : undefined });
@@ -205,7 +211,13 @@
         const parts = [];
         for (const fc of d.functionCalls) {
           const t = tools.find(x => x.name === fc.name); let resp;
-          try { const args = P.unmaskDeep(fc.args || {}); const r = !t ? { erro: "ferramenta desconhecida" } : G ? await window.irisPermissions.run(t, args, G, { signal: opts.signal }) : await t.execute(args, { signal: opts.signal }); resp = { result: r === undefined ? "ok" : r }; }
+          try {
+            const args = P.unmaskDeep(fc.args || {});
+            if (!t) throw new Error("ferramenta desconhecida; ação bloqueada");
+            if (!G || !window.irisPermissions) throw new Error("sistema de permissões indisponível; ação bloqueada");
+            const r = await window.irisPermissions.run(t, args, G, { signal: opts.signal });
+            resp = { result: r === undefined ? "ok" : r };
+          }
           catch (e) { resp = { erro: String((e && e.message) || e || "falhou") }; }
           parts.push({ functionResponse: { name: fc.name, response: P.maskDeep(resp) } });
         }
