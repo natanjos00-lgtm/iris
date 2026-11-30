@@ -12,7 +12,7 @@
     var expected = localStorage.getItem("iris.gstate"); localStorage.removeItem("iris.gstate");
     if (!expected || p.get("state") !== expected) localStorage.setItem("iris.gerr", "state");
     else if (p.get("error")) localStorage.setItem("iris.gerr", p.get("error"));
-    else if (p.get("access_token")) localStorage.setItem("iris.gtok", JSON.stringify({ tok:p.get("access_token"), exp:Date.now() + (Number(p.get("expires_in")) || 3600) * 1000 }));
+    else if (p.get("access_token")) { var ttl = Number(p.get("expires_in")); if (!Number.isFinite(ttl) || ttl <= 0) ttl = 3600; localStorage.setItem("iris.gtok", JSON.stringify({ tok:p.get("access_token"), exp:Date.now() + ttl * 1000 })); }
     else localStorage.setItem("iris.gerr", "sem_token");
   } catch (e) {}
   history.replaceState(null, "", location.pathname);
