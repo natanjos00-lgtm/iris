@@ -9,7 +9,7 @@ const end = source.indexOf("\n\n/* ================= FINANCEIRO", start);
 if (start < 0 || end < 0) throw new Error("não foi possível localizar removeItem");
 const implementation = source.slice(start, end) + "\nthis.removeItem = removeItem;";
 
-function harness({ remote = false, deleteFails = false, restoreFails = false, localSaveFails = false } = {}) {
+function harness({ remote = false, deleteFails = false, restoreFails = false, localSaveFails = false, failRestore = false } = {}) {
   const state = {
     items: [{ id: "item-1", name: "Documento", done: false }],
     messages: [], undo: null, saves: 0, renders: 0, restored: false
@@ -20,7 +20,7 @@ function harness({ remote = false, deleteFails = false, restoreFails = false, lo
       delete: async () => { if (deleteFails) throw new Error("delete failed"); },
       set: async () => { if (restoreFails) throw new Error("restore failed"); state.restored = true; }
     }) } : null,
-    local: { save: () => { state.saves++; if (localSaveFails) throw new Error("storage failed"); } },
+    local: { save: () => { state.saves++; if (localSaveFails && (!failRestore || state.saves > 1)) throw new Error("storage failed"); } },
     renderAll: () => { state.renders++; },
     toast: (message, undo) => { state.messages.push(message); if (undo) state.undo = undo; }
   };
@@ -56,14 +56,10 @@ test("removeItem informa quando a restauração remota falha", async () => {
 });
 
 test("removeItem desfaz a alteração em memória se salvar a restauração local falhar", async () => {
-  const { removeItem, state } = harness();
+  const { removeItem, state } = harness({ localSaveFails: true, failRestore: true });
   await removeItem("item-1");
-  state.saves = 0;
-  const originalSave = state.saves;
-  // Simula falha somente na tentativa de restauração.
-  // O harness substitui o comportamento do armazenamento após a remoção.
-  state.failRestore = true;
+  assert.equal(state.items.length, 0);
   await state.undo();
-  assert.equal(state.items.length, 1);
+  assert.equal(state.items.length, 0);
   assert.match(state.messages.at(-1), /Não consegui restaurar o item/);
 });
