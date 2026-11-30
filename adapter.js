@@ -151,7 +151,7 @@
       return () => {
         active = false; listeners.delete(l);
         document.removeEventListener("visibilitychange", onVisible);
-        if (!listeners.size && channel) sb.removeChannel(channel);
+        if (channel) { sb.removeChannel(channel); channel = null; }
       };
     }
     return { doc, onSnapshot };
