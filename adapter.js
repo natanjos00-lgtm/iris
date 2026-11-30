@@ -57,7 +57,15 @@
     fintx: { table: "fintx",
       toRow: { id:"id", type:"type", amount:"amount", desc:"descr", cat:"cat", method:"method", card:"card", date:"date", month:"month", fixedId:"fixed_id", inst:"inst", createdAt:"created_at" } }
   };
-  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === "x" ? r : (r&3|8)).toString(16); }));
+  const uuid = () => {
+    if (crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    if (!crypto || typeof crypto.getRandomValues !== "function") throw new Error("gerador criptográfico indisponível");
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join("-");
+  };
   const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
   function docToRow(spec, doc) {
@@ -155,6 +163,9 @@
           }).subscribe(status => {
             if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
               if (channel === ch) channel = null;
+              /* Remove o canal encerrado antes de tentar novamente, evitando
+                 acumular inscrições zumbis após quedas repetidas de conexão. */
+              Promise.resolve(sb.removeChannel(ch)).catch(() => {});
               if (active && !document.hidden && retryTimer === null) {
                 retryTimer = setTimeout(() => { retryTimer = null; connectRealtime(); }, 3000);
               }
