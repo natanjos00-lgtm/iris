@@ -171,7 +171,7 @@ const IS_STANDALONE = (window.matchMedia && matchMedia("(display-mode: standalon
 let gHintVal; gHint().then(v => { gHintVal = v; });
 function gRedirect(pending){
   const cid = window.IRIS_CONFIG && window.IRIS_CONFIG.GOOGLE_CLIENT_ID;
-  const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   try { localStorage.setItem("iris.gstate", state); localStorage.removeItem("iris.gerr"); localStorage.setItem("iris.gpending", JSON.stringify(pending || {})); } catch {}
   const q = { client_id:cid, redirect_uri:new URL("oauth.html", location.href).href, response_type:"token", scope:G_SCOPE, include_granted_scopes:"true", state };
   if (gHintVal) q.login_hint = gHintVal;
