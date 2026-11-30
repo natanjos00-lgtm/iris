@@ -126,10 +126,20 @@ async function txSetCat(id, cat){
   return true;
 }
 async function txDel(id){
-  const t = fintx.find(x => x.id === id); if (!t) return; const { id:_, ...b } = t;
-  if (finCol) { try { await finCol.doc(id).delete(); } catch { toast("Não consegui remover."); return; } }
-  else { fintx = fintx.filter(x => x.id !== id); finLocal.save(); renderFinIfOpen(); }
-  toast("Lançamento removido.", async () => { if (finCol) await finCol.doc(id).set(b); else { fintx.push(t); finLocal.save(); renderFinIfOpen(); } });
+  const t = fintx.find(x => x.id === id); if (!t) return false; const { id:_, ...b } = t;
+  if (finCol) { try { await finCol.doc(id).delete(); } catch { toast("Não consegui remover."); return false; } }
+  else {
+    fintx = fintx.filter(x => x.id !== id);
+    try { finLocal.save(); } catch { fintx.push(t); toast("Não consegui salvar a remoção neste navegador."); return false; }
+    renderFinIfOpen();
+  }
+  toast("Lançamento removido.", async () => {
+    try {
+      if (finCol) await finCol.doc(id).set(b);
+      else { if (!fintx.some(x => x.id === id)) fintx.push(t); finLocal.save(); renderFinIfOpen(); }
+      toast("Lançamento restaurado.");
+    } catch { toast("Não consegui restaurar o lançamento. Confira a conexão e tente novamente."); }
+  });
   return true;
 }
 async function cfgSave(patch, quiet){
