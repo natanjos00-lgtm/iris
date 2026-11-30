@@ -77,24 +77,33 @@
     try { const { count: n } = await sb().from("proposals").select("id", { count: "exact", head: true }).eq("status", "pendente"); return n || 0; } catch { return 0; }
   }
   async function decide(p, approve) {
+    if (!p || !p.id) throw new Error("proposta inválida");
     const now = new Date().toISOString();
+    /* compare-and-set: uma proposta pendente só pode ser decidida uma vez,
+       inclusive quando há duas abas/dispositivos abertos. */
+    const next = approve ? "aprovada" : "recusada";
+    const { data: claimed, error: claimError } = await sb().from("proposals")
+      .update({ status: next, decided_at: now })
+      .eq("id", p.id).eq("status", "pendente")
+      .select("id").maybeSingle();
+    if (claimError) throw claimError;
+    if (!claimed) return { ok: false, alreadyDecided: true, error: "Esta proposta já foi decidida ou não está mais pendente." };
     if (!approve) {
-      await sb().from("proposals").update({ status: "recusada", decided_at: now }).eq("id", p.id);
       await audit("natalia", "recusou", p.id, { title: p.title });
       return { ok: true };
     }
-    await sb().from("proposals").update({ status: "aprovada", decided_at: now }).eq("id", p.id);
     await audit("natalia", "aprovou", p.id, { title: p.title });
     const tool = (typeof TOOLS !== "undefined" ? TOOLS : []).find(t => t.name === p.kind);
     try {
       if (!tool) throw new Error("ação não disponível nesta versão da ÍRIS");
       const result = await tool.execute(p.payload || {}, { preapproved: true });
-      await sb().from("proposals").update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} }).eq("id", p.id);
+      const { error } = await sb().from("proposals").update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} }).eq("id", p.id).eq("status", "aprovada");
+      if (error) throw error;
       await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
       return { ok: true, result };
     } catch (e) {
       const msg = String((e && (e.message || e.code)) || e || "falhou");
-      await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id);
+      await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id).eq("status", "aprovada");
       await audit("sistema", "falhou:" + p.kind, p.id, { erro: msg });
       return { ok: false, error: msg };
     }
