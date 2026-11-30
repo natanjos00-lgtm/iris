@@ -4,10 +4,10 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const html = fs.readFileSync("oauth.html", "utf8");
-const script = html.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+const script = html.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
 if (!script) throw new Error("script OAuth não encontrado");
 
-function callback({ state = "state-ok", hash = "#state=state-ok&access_token=token-123&expires_in=3600", storedState = "state-ok" } = {}) {
+function callback({ hash = "#state=state-ok&access_token=token-123&expires_in=3600", storedState = "state-ok" } = {}) {
   const values = new Map(storedState ? [["iris.gstate", storedState]] : []);
   const calls = { replaced: null, redirected: null };
   const localStorage = {
