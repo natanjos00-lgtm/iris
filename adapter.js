@@ -58,8 +58,8 @@
       toRow: { id:"id", type:"type", amount:"amount", desc:"descr", cat:"cat", method:"method", card:"card", date:"date", month:"month", fixedId:"fixed_id", inst:"inst", createdAt:"created_at" } }
   };
   const uuid = () => {
-    if (crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-    if (!crypto || typeof crypto.getRandomValues !== "function") throw new Error("gerador criptográfico indisponível");
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") throw new Error("gerador criptográfico indisponível");
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -165,7 +165,7 @@
               if (channel === ch) channel = null;
               /* Remove o canal encerrado antes de tentar novamente, evitando
                  acumular inscrições zumbis após quedas repetidas de conexão. */
-              Promise.resolve(sb.removeChannel(ch)).catch(() => {});
+              try { Promise.resolve(sb.removeChannel(ch)).catch(() => {}); } catch {}
               if (active && !document.hidden && retryTimer === null) {
                 retryTimer = setTimeout(() => { retryTimer = null; connectRealtime(); }, 3000);
               }
