@@ -15,7 +15,7 @@ async function pushEnable(){
   const { error } = await window.irisSb.from("push_subs").upsert({ endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth, ua:navigator.userAgent.slice(0,180) }, { onConflict:"endpoint" });
   if (error) throw new Error("Não consegui guardar este aparelho: " + (error.message || "erro"));
 }
-async function pushDisable(){ try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { try { await window.irisSb.from("push_subs").delete().eq("endpoint", sub.endpoint); } catch {} await sub.unsubscribe(); } } catch {} }
+async function pushDisable(){ const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (!sub) return; const { error } = await window.irisSb.from("push_subs").delete().eq("endpoint", sub.endpoint); if (error) throw new Error("Não consegui remover o cadastro deste aparelho: " + (error.message || "erro")); const ok = await sub.unsubscribe(); if (!ok) throw new Error("O cadastro foi removido, mas o navegador não confirmou a desativação. Confira as permissões do aparelho."); }
 async function pushCall(mode){ const { data, error } = await window.irisSb.functions.invoke("notify", { body:{ mode } }); if (error) { let d = ""; try { d = (await error.context.json()).error || ""; } catch {} throw new Error(d || error.message || "falhou"); } return data; }
 async function openNotif(){
   document.body.classList.remove("menu");
