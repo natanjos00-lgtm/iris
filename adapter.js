@@ -105,12 +105,28 @@
         },
         async update(patch) {
           const uid = await userId;
-          if (name === "fin") { const cur = await sb.from("fin").select("data").eq("user_id", uid).eq("key", key).maybeSingle(); const { error } = await sb.from("fin").upsert({ user_id: uid, key, data: Object.assign({}, cur.data && cur.data.data, patch) }); if (error) throw error; }
-          else {
+          if (name === "fin") {
+            const cur = await sb.from("fin").select("data").eq("user_id", uid).eq("key", key).maybeSingle();
+            if (cur.error) throw cur.error;
+            if (!cur.data) throw new Error("registro financeiro não encontrado");
+            const { data, error } = await sb.from("fin")
+              .update({ data:Object.assign({}, cur.data.data, patch), updated_at:new Date().toISOString() })
+              .eq("user_id", uid).eq("key", key).select("key").maybeSingle();
+            if (error) throw error;
+            if (!data) throw new Error("registro financeiro não encontrado para atualização");
+          } else {
             const spec = SPECS[name]; const row = {}; const extra = {};
             for (const [k, v] of Object.entries(patch)) { if (k === "id") continue; if (spec.toRow[k]) row[spec.toRow[k]] = v === undefined ? null : v; else extra[k] = v; }
-            if (Object.keys(extra).length) { const cur = await sb.from(spec.table).select("extra").eq("user_id", uid).eq("id", key).maybeSingle(); row.extra = Object.assign({}, cur.data && cur.data.extra, extra); }
-            const { error } = await sb.from(spec.table).update(row).eq("user_id", uid).eq("id", key); if (error) throw error;
+            if (Object.keys(extra).length) {
+              const cur = await sb.from(spec.table).select("extra").eq("user_id", uid).eq("id", key).maybeSingle();
+              if (cur.error) throw cur.error;
+              if (!cur.data) throw new Error("registro não encontrado");
+              row.extra = Object.assign({}, cur.data.extra, extra);
+            }
+            const { data, error } = await sb.from(spec.table).update(row)
+              .eq("user_id", uid).eq("id", key).select("id").maybeSingle();
+            if (error) throw error;
+            if (!data) throw new Error("registro não encontrado para atualização");
           }
           await notify();
         },
