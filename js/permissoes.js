@@ -72,24 +72,40 @@
     try { const { count: n } = await sb().from("proposals").select("id", { count: "exact", head: true }).eq("status", "pendente"); return n || 0; } catch { return 0; }
   }
   async function decide(p, approve) {
+    if (!p || !p.id) throw new Error("proposta inválida");
     const now = new Date().toISOString();
+
+    /* A transição condicional no banco é o bloqueio real contra cliques/sessões concorrentes.
+       Apenas uma requisição consegue mudar pendente -> aprovada/recusada. */
+    const next = approve ? "aprovada" : "recusada";
+    const claim = await sb().from("proposals")
+      .update({ status: next, decided_at: now })
+      .eq("id", p.id).eq("status", "pendente")
+      .select("id").maybeSingle();
+    if (claim.error) throw new Error("não consegui registrar a decisão");
+    if (!claim.data) return { ok: false, conflict: true, error: "Esta proposta já foi decidida ou não está mais pendente. Atualizei a lista para você conferir." };
+
     if (!approve) {
-      await sb().from("proposals").update({ status: "recusada", decided_at: now }).eq("id", p.id);
       await audit("natalia", "recusou", p.id, { title: p.title });
       return { ok: true };
     }
-    await sb().from("proposals").update({ status: "aprovada", decided_at: now }).eq("id", p.id);
+
     await audit("natalia", "aprovou", p.id, { title: p.title });
     const tool = (typeof TOOLS !== "undefined" ? TOOLS : []).find(t => t.name === p.kind);
     try {
       if (!tool) throw new Error("ação não disponível nesta versão da ÍRIS");
       const result = await tool.execute(p.payload || {}, { preapproved: true });
-      await sb().from("proposals").update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} }).eq("id", p.id);
+      const saved = await sb().from("proposals")
+        .update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} })
+        .eq("id", p.id).eq("status", "aprovada");
+      if (saved.error) throw new Error("a ação ocorreu, mas não consegui registrar o resultado; confira antes de tentar novamente");
       await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
       return { ok: true, result };
     } catch (e) {
       const msg = String((e && (e.message || e.code)) || e || "falhou");
-      await sb().from("proposals").update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } }).eq("id", p.id);
+      await sb().from("proposals")
+        .update({ status: "falhou", executed_at: new Date().toISOString(), result: { erro: msg } })
+        .eq("id", p.id).eq("status", "aprovada");
       await audit("sistema", "falhou:" + p.kind, p.id, { erro: msg });
       return { ok: false, error: msg };
     }
