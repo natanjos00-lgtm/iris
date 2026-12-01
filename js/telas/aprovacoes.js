@@ -70,7 +70,7 @@ async function decideProposal(p, approve, btn){
   const row = btn && btn.closest("li"); if (row) row.querySelectorAll("button").forEach(b => { b.disabled = true; });
   try {
     const r = await irisPermissions.decide(p, approve);
-    toast(!approve ? "Proposta recusada." : r.ok ? "Feito: " + p.title + "." : "Não deu certo: " + r.error);
+    toast(r.conflict ? r.error : !approve ? "Proposta recusada." : r.uncertain ? r.error : r.ok ? "Feito: " + p.title + "." : "Não deu certo: " + r.error);
   } catch { toast("Não consegui registrar a decisão. Tente de novo."); }
   apBusy = false; refreshApprovalsBadge(); renderApprovals();
 }
