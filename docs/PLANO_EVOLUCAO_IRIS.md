@@ -1,6 +1,6 @@
 # Plano de evolução da ÍRIS
 
-> Documento vivo de arquitetura e execução. A referência final de requisitos continua sendo o material original do Notion, que deverá ser incorporado quando o acesso à página/exportação estiver disponível.
+> Documento vivo de arquitetura e execução. Requisitos do Notion importados e cruzados com o repositório em `docs/MATRIZ_NOTION_IMPLEMENTACAO.md`; princípios estruturados em `docs/CONSTITUICAO_IRIS.md`.
 
 ## Princípios inegociáveis
 
@@ -99,6 +99,6 @@ Toda alteração deve:
 4. atualizar a documentação e a migração correspondente;
 5. só então ser publicada na versão em uso.
 
-## Pendência de integração com Notion
+## Integração com Notion — requisitos recuperados
 
-O conteúdo original do Notion ainda precisa ser importado ou compartilhado nesta conversa. Este plano preserva os eixos já definidos — Projetos e Iniciativas, Central de Conhecimento e Constituição da ÍRIS —, mas não substitui a conferência dos requisitos, propriedades, relações e fluxos das páginas originais.
+A exportação recebida contém a Central de Inteligência, o Painel de Controle, as bases CSV de Projetos e Iniciativas e Central de Conhecimento, seis páginas de projetos e a Constituição da ÍRIS. Os requisitos e lacunas foram documentados em `docs/MATRIZ_NOTION_IMPLEMENTACAO.md`. As páginas de cinco projetos trazem somente título e metadados; o Painel não inclui visualizações/fórmulas e um registro da Central de Conhecimento está vazio. Não preencher essas lacunas por suposição.
