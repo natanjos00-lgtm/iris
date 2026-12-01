@@ -92,15 +92,10 @@
 
     await audit("natalia", "aprovou", p.id, { title: p.title });
     const tool = (typeof TOOLS !== "undefined" ? TOOLS : []).find(t => t.name === p.kind);
+    let result;
     try {
       if (!tool) throw new Error("ação não disponível nesta versão da ÍRIS");
-      const result = await tool.execute(p.payload || {}, { preapproved: true });
-      const saved = await sb().from("proposals")
-        .update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} })
-        .eq("id", p.id).eq("status", "aprovada");
-      if (saved.error) throw new Error("a ação ocorreu, mas não consegui registrar o resultado; confira antes de tentar novamente");
-      await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
-      return { ok: true, result };
+      result = await tool.execute(p.payload || {}, { preapproved: true });
     } catch (e) {
       const msg = String((e && (e.message || e.code)) || e || "falhou");
       await sb().from("proposals")
@@ -109,6 +104,15 @@
       await audit("sistema", "falhou:" + p.kind, p.id, { erro: msg });
       return { ok: false, error: msg };
     }
+
+    /* Se a ferramenta já executou, uma falha ao persistir o resultado não deve
+       rotular a ação como falha nem convidar a usuária a repeti-la. */
+    const saved = await sb().from("proposals")
+      .update({ status: "executada", executed_at: new Date().toISOString(), result: result || {} })
+      .eq("id", p.id).eq("status", "aprovada");
+    if (saved.error) return { ok: false, uncertain: true, error: "A ação pode ter sido executada, mas não consegui registrar o resultado. Confira o destino antes de repetir." };
+    await audit("ia", p.kind, p.id, { args: p.payload, aprovada: true });
+    return { ok: true, result };
   }
   async function history(limit) {
     const { data } = await sb().from("audit_log").select("*").order("at", { ascending: false }).limit(limit || 20);
