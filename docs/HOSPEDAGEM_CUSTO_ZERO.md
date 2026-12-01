@@ -1,54 +1,52 @@
 # Hospedagem da ÍRIS — regra de custo zero
 
-## Decisão
+## Estado atual confirmado
 
-Usar **Cloudflare Pages no plano Free**, conectado diretamente ao repositório privado `natanjos00-lgtm/iris`.
+A ÍRIS está acessível em:
 
-A documentação oficial confirma:
-- Pages aceita repositórios GitHub privados e públicos na integração Git.
-- O plano Free oferece até 500 builds por mês e um build simultâneo.
-- O domínio `*.pages.dev` é fornecido sem necessidade de comprar domínio próprio.
+- Produção: https://iris.natanjos00.workers.dev
+- Repositório fonte: `natanjos00-lgtm/iris` (privado)
+- Plataforma: Cloudflare Workers com assets estáticos (não Cloudflare Pages)
+- Branch observada no painel: `main`
 
-Referências oficiais:
-- https://developers.cloudflare.com/pages/configuration/git-integration/
-- https://developers.cloudflare.com/pages/platform/limits/
-- https://developers.cloudflare.com/pages/
+O painel do Cloudflare mostrou uma implantação vinculada ao commit da branch `main` com status **Ready**. Isso confirma que o vínculo GitHub → Cloudflare está ativo e que houve pelo menos uma implantação acionada pelo repositório. Ainda é necessário observar um novo commit normal para comprovar o ciclo completo de atualização automática.
 
-## Configuração do projeto
+## Configuração observada no painel
 
-Ao criar o projeto Pages:
-- Provedor: GitHub
-- Repositório: `natanjos00-lgtm/iris`
-- Branch de produção: `main`
-- Framework preset: None
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Root directory: `/`
-- Variáveis de ambiente: nenhuma necessária para o build estático atual.
+- Diretório raiz: `/`
+- Comando de build: nenhum
+- Comando de implantação: `npx wrangler deploy`
+- Variáveis de build: nenhuma
+- URL `workers.dev` ativa.
 
-O script `scripts/build.mjs` copia somente a PWA e seus recursos estáticos para `dist/`. O código de Edge Functions, migrações, documentação e arquivos ZIP não é publicado.
+**Importante:** o script `npm run build` e a pasta `dist/` existem no repositório, mas o painel não estava executando esse comando na última captura. Não mudar o comando de build nem adicionar configuração Wrangler sem validar primeiro como os assets estáticos atuais estão sendo empacotados. Não criar outro Worker nem trocar o endereço de produção sem plano de rollback.
 
-## Limites de custo
+## Custos e limites
 
-- Selecionar somente o plano Free.
-- Não adicionar cartão ou contratar Workers Paid, R2, domínio pago ou qualquer add-on.
-- Não ativar produto que possa gerar cobrança por uso.
-- Não migrar banco ou IA por causa da hospedagem.
-- Se o provedor solicitar upgrade, método de pagamento ou ativação de recurso pago, interromper e reavaliar antes de continuar.
+- Manter somente recursos gratuitos e assets estáticos.
+- O painel informou que requisições para esse tipo de Worker com assets estáticos são servidas sem cobrança.
+- Não ativar Workers Paid, R2, domínio pago, add-ons, serviços por uso ou qualquer upgrade.
+- Não cadastrar cartão nem habilitar faturamento.
+- O Supabase e os provedores de IA são serviços separados: a gratuidade total depende dos respectivos planos, limites e consumo. Isso ainda não foi auditado integralmente.
+- Se a plataforma solicitar upgrade ou método de pagamento, interromper.
 
-## Dependências existentes
+## Testes já realizados
 
-O Supabase continua sendo o backend atual. A gratuidade total da operação depende de permanecer dentro dos limites gratuitos do projeto Supabase e dos provedores de IA já configurados. O build/hospedagem estática no Cloudflare Pages não deve introduzir nova cobrança.
+- Repositório privado confirmado.
+- URL `workers.dev` abre a tela de autenticação.
+- Login Google concluído: os logs do Supabase registraram autorização e callback com resposta HTTP 302 e o ID do usuário existente.
+- Após a autenticação, a usuária abriu diretamente a URL de produção e confirmou que o painel abriu.
+- Após o callback, foram observadas leituras HTTP 200 das tabelas `items` e `fin` no Supabase.
 
-## Pendências para concluir a publicação
+Consulte [Validação pós-publicação](VALIDACAO_POS_PUBLICACAO_2026-12-01.md) para o escopo e as pendências.
 
-A criação do projeto e a autorização do GitHub exigem login na conta Cloudflare da proprietária. Após conectar:
-1. Confirmar que o repositório privado aparece.
-2. Criar o projeto com os parâmetros acima.
-3. Esperar o primeiro deploy.
-4. Testar a URL `pages.dev`, login, rotas, recursos, service worker e OAuth Google.
-5. Atualizar os URIs autorizados do Google somente após confirmar o domínio final.
-6. Não considerar concluído até passar os testes no celular e desktop.
+## Próximas verificações seguras
+
+1. Fazer um commit documental pequeno e confirmar que o Cloudflare inicia uma implantação da branch `main` e termina em **Ready**.
+2. Confirmar que a URL de produção continua abrindo depois dessa implantação.
+3. Validar, com a usuária, leitura e gravação controlada de um item de teste e sua remoção.
+4. Validar separadamente financeiro, aprovações, IA, Gmail/Agenda, House to Home e notificações. Não presumir que estão funcionais apenas porque o painel abre.
+5. Antes de alterar a configuração de build, inspecionar os arquivos de assets e testar o artefato fora da produção.
 
 ## Regra permanente
 
