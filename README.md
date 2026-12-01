@@ -52,6 +52,11 @@ Para um conector novo: uma entrada em `CONECTORES` (`js/integracoes/conectores.j
 aceita na função `ingest` e na restrição `source` de `inbox_events`.
 
 
+## Documentação de evolução
+
+- [Plano de evolução da ÍRIS](docs/PLANO_EVOLUCAO_IRIS.md)
+- [Auditoria técnica inicial](docs/STATUS_AUDITORIA_2026-11-30.md)
+
 ## Créditos
 - Avatar 3D da ÍRIS: modelo de exemplo "brunette.glb" do projeto [TalkingHead](https://github.com/met4citizen/TalkingHead), criado no Ready Player Me, licença [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (uso pessoal, não comercial).
 - three.js r128 (MIT).
