@@ -2,13 +2,13 @@
 
 Assistente pessoal (Pessoal, Trabalho, Faculdade e Financeiro). Aplicativo web/PWA com frontend estático e backend Supabase. O código-fonte é mantido em repositório privado.
 
-## Publicação (custo zero)
+## Publicação (Cloudflare Workers — assets estáticos)
 
-A hospedagem definida é **Cloudflare Pages Free**, ligada ao repositório privado. A publicação ainda depende de conectar a conta Cloudflare e autorizar o GitHub; não considerar o site publicado até validar o primeiro deploy.
+A ÍRIS está publicada em **https://iris.natanjos00.workers.dev**, com o repositório privado `natanjos00-lgtm/iris` conectado ao fluxo de builds do Cloudflare Workers. A tela de produção mostrou uma implantação automática da branch `main` com status **Ready**. O projeto aparece como Worker com assets estáticos; o painel informou que requisições desse tipo de Worker são servidas sem cobrança.
 
-Parâmetros: branch `main`, comando `npm run build`, diretório de saída `dist`, sem variáveis de ambiente para o build estático. O processo publica somente os arquivos da PWA.
+Configuração observada no painel: diretório raiz `/`, sem comando de build e comando de implantação `npx wrangler deploy`. Não confundir com Cloudflare Pages: o endereço atual é `workers.dev`, não `pages.dev`. O script `npm run build` existe no repositório, mas não estava configurado como etapa do build no painel na última verificação.
 
-Consulte [Hospedagem — regra de custo zero](docs/HOSPEDAGEM_CUSTO_ZERO.md).
+Consulte [Hospedagem — regra de custo zero](docs/HOSPEDAGEM_CUSTO_ZERO.md) e [Validação pós-publicação](docs/VALIDACAO_POS_PUBLICACAO_2026-12-01.md).
 
 **Regra obrigatória:** não contratar plano, não cadastrar cartão, não ativar recurso pago. Teto de custo adicional: R$ 0,00.
 
