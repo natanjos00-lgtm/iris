@@ -24,9 +24,9 @@ O histórico do Supabase contém nove migrações, enquanto o repositório cont�
 
 ### P0 — Código de produção fora do GitHub
 
-As funções `chat`, `tts` e `agenda` estão implantadas no Supabase, mas não aparecem na estrutura versionada consultada. Apenas `ingest` e `notify` têm pastas correspondentes no repositório.
+As funções `chat`, `tts` e `agenda` estavam implantadas no Supabase, mas não apareciam no GitHub. **Nesta auditoria, copiei o código atualmente implantado para `supabase/functions/chat`, `supabase/functions/tts` e `supabase/functions/agenda`**, sem fazer deploy nem alterar as versões ativas. `ingest` e `notify` já estavam versionadas.
 
-**Ação:** trazer o código implantado dessas funções para `supabase/functions`, registrar versões e manter deploy reproduzível. Não substituir funções ativas antes de comparar e testar o código integral.
+**Ação restante:** comparar as funções `ingest` e `notify` versionadas com as implantadas, registrar versões e manter deploy reproduzível. Não substituir funções ativas antes de testar o código integral.
 
 ### P1 — Fluxo de aprovação
 
@@ -59,12 +59,17 @@ A ausência de políticas pode ser intencional para tabelas acessadas somente po
 
 A integração Notion está disponível no diretório de apps, mas ainda não está conectada nesta sessão. O plano de evolução registra os eixos já recuperados — Projetos e Iniciativas, Central de Conhecimento e Constituição da ÍRIS — sem presumir propriedades ou relações das páginas originais. A incorporação fiel depende de conectar o workspace ou compartilhar a página/exportação.
 
+### Publicação web
+
+O README dizia que o deploy ocorria via GitHub Actions, mas a pasta `.github/workflows` não existe no repositório. A configuração real do GitHub Pages não pôde ser confirmada por esta conexão. Como o repositório agora é privado, é necessário verificar no navegador se o endereço público do app continua acessível e se o plano GitHub permite Pages para repositórios privados.
+
 ## Próximas ações seguras
 
 1. Confirmar que a publicação PWA continua acessível depois da mudança do repositório para privado.
-2. Recuperar e versionar o histórico completo de migrações e Edge Functions.
-3. Testar o fluxo de login, sincronização, aprovações, entrada Google e notificações em ambiente de teste.
-4. Só então implementar a memória independente e importar a estrutura real do Notion.
+2. Recuperar e versionar o histórico completo de migrações.
+3. Comparar `ingest` e `notify` versionadas com as funções implantadas e validar deploy reproduzível.
+4. Testar o fluxo de login, sincronização, aprovações, entrada Google e notificações em ambiente de teste.
+5. Só então implementar a memória independente e importar a estrutura real do Notion.
 
 ## Limites desta auditoria
 
