@@ -1,13 +1,16 @@
 # ÍRIS
 
-Assistente pessoal (Pessoal, Trabalho, Faculdade e Financeiro). Página estática no GitHub Pages, dados no Supabase.
+Assistente pessoal (Pessoal, Trabalho, Faculdade e Financeiro). Aplicativo web/PWA com frontend estático e backend Supabase. O código-fonte é mantido em repositório privado.
 
-## Como publicar (uns 5 minutos, tudo gratuito)
+## Publicação (custo zero)
 
-1. No GitHub, crie um repositório novo (ex.: `iris`) e envie todos os arquivos desta pasta, incluindo a pasta `.github`.
-2. No repositório: Settings > Pages. A configuração de publicação precisa ser conferida: no estado atual não há workflow em `.github/workflows`. Repositório privado também pode exigir plano GitHub compatível com Pages.
-3. No Supabase (projeto `iris`): Authentication > URL Configuration. Em **Site URL** e **Redirect URLs**, coloque o endereço do Pages (`https://SEU-USUARIO.github.io/iris/`).
-4. Abra o endereço, digite seu e-mail e entre pelo link que chega na caixa de entrada.
+A hospedagem definida é **Cloudflare Pages Free**, ligada ao repositório privado. A publicação ainda depende de conectar a conta Cloudflare e autorizar o GitHub; não considerar o site publicado até validar o primeiro deploy.
+
+Parâmetros: branch `main`, comando `npm run build`, diretório de saída `dist`, sem variáveis de ambiente para o build estático. O processo publica somente os arquivos da PWA.
+
+Consulte [Hospedagem — regra de custo zero](docs/HOSPEDAGEM_CUSTO_ZERO.md).
+
+**Regra obrigatória:** não contratar plano, não cadastrar cartão, não ativar recurso pago. Teto de custo adicional: R$ 0,00.
 
 ## Estrutura
 
@@ -39,7 +42,7 @@ Os scripts são carregados em ordem, sem ferramenta de build. Mudanças no banco
 
 **Google no app instalado:** a permissão do Google volta pela página `oauth.html`. Ela precisa estar em
 "URIs de redirecionamento autorizados" do cliente OAuth no Google Cloud:
-`https://natanjos00-lgtm.github.io/iris/oauth.html`.
+`https://SEU-PROJETO.pages.dev/oauth.html`.
 
 ## Conectores e central de entrada (fase 1)
 
