@@ -5,7 +5,7 @@ Assistente pessoal (Pessoal, Trabalho, Faculdade e Financeiro). Página estátic
 ## Como publicar (uns 5 minutos, tudo gratuito)
 
 1. No GitHub, crie um repositório novo (ex.: `iris`) e envie todos os arquivos desta pasta, incluindo a pasta `.github`.
-2. No repositório: Settings > Pages > Source: **GitHub Actions**. O deploy roda sozinho a cada push na branch `main`.
+2. No repositório: Settings > Pages. A configuração de publicação precisa ser conferida: no estado atual não há workflow em `.github/workflows`. Repositório privado também pode exigir plano GitHub compatível com Pages.
 3. No Supabase (projeto `iris`): Authentication > URL Configuration. Em **Site URL** e **Redirect URLs**, coloque o endereço do Pages (`https://SEU-USUARIO.github.io/iris/`).
 4. Abra o endereço, digite seu e-mail e entre pelo link que chega na caixa de entrada.
 
