@@ -28,3 +28,17 @@ Agentes são rotinas que trabalham sozinhas no que é **interno** (ler, calcular
 4. Aplicar `supabase/sql/agentes_cron.sql`.
 
 Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem serviço pago.
+
+## Conteúdo (ativo desde 02/12/2026)
+- Tela `#conteudo` (`js/telas/conteudo.js`). Você dá a ideia; a IA do chat (mesma função `chat`, com a máscara de privacidade) escreve um texto por rede, a frase da imagem e uma sugestão de imagem.
+- Imagem: sua foto, card desenhado no próprio aparelho (custo zero) ou imagem gerada por IA em `/api/imagem` (`worker/index.js`, Workers AI, modelo FLUX.1 schnell, cota gratuita diária; no plano gratuito, ao esgotar, falha em vez de cobrar). Só a dona logada pode gerar.
+- Publicação: a ÍRIS copia o texto e abre a rede (folha de compartilhar do celular ou o site da rede). **Quem publica é a usuária.** Nada é postado automaticamente. Publicação direta pela API oficial do LinkedIn exigiria um app de desenvolvedora criado por ela (não feito).
+- Rascunhos e histórico na tabela `posts` (RLS: só a dona). As imagens não são guardadas no banco.
+
+## Triagem do WhatsApp (ativo desde 02/12/2026)
+- Não há leitura automática do WhatsApp pessoal: a API oficial é só para números comerciais e é paga; ferramentas não oficiais violam as regras e arriscam banimento.
+- Caminho usado: "Compartilhar com a ÍRIS" (Web Share Target no `manifest.webmanifest` + `sw.js`, funciona com o app instalado no Android) ou "Trazer do WhatsApp" (colar texto/print, funciona também no iPhone).
+- A IA resume, sugere ação, remetente e data; vai para `inbox_events` com `source = 'whatsapp'`. A usuária decide na Entrada se vira item. A ÍRIS nunca responde ninguém.
+
+## Worker da Cloudflare
+- `wrangler.jsonc` passou a existir: assets estáticos continuam servidos direto; `worker/index.js` só atende `/api/*`. `.assetsignore` tira do ar `docs/`, `supabase/`, `scripts/`, `worker/`, `*.md`, `*.zip` (antes, sem configuração, esses arquivos podiam ser baixados pelo endereço público).

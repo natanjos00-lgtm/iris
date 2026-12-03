@@ -20,11 +20,12 @@ async function renderEntrada(){
   v.textContent = "";
   v.append(h("div",{class:"area-h"},
     h("div",null, h("div",{class:"eyebrow"},"Central de entrada"), h("h1",{class:"t"},"Entrada"),
-      h("p",{class:"lede"},"O que chegou do Gmail, da Agenda e do Drive, num lugar só. A ÍRIS só lê; você decide o que vira tarefa.")),
+      h("p",{class:"lede"},"O que chegou do Gmail, da Agenda, do Drive e o que você trouxe do WhatsApp, num lugar só. A ÍRIS só lê; você decide o que vira tarefa."),
+      h("button",{class:"btn ghost ent-wa",type:"button",onclick:()=>abrirTrazer()},"Trazer do WhatsApp")),
     h("div",{class:"area-stat"}, h("div",null, h("b",null,String(entradaArquivados ? lista.length : novos)), h("span",null, entradaArquivados ? "arquivados" : "novos")))));
 
   const filtros = h("div",{class:"ent-filtros",role:"group","aria-label":"Mostrar"});
-  for (const [k, lab] of [["todos","Tudo"],["gmail","E-mails"],["agenda","Agenda"],["drive","Drive"]])
+  for (const [k, lab] of [["todos","Tudo"],["gmail","E-mails"],["agenda","Agenda"],["drive","Drive"],["whatsapp","WhatsApp"]])
     filtros.append(h("button",{class:"chip"+(entradaFiltro === k ? " on" : ""),type:"button","aria-pressed":String(entradaFiltro === k),onclick:()=>{ entradaFiltro = k; renderEntrada(); }}, lab));
   filtros.append(h("button",{class:"link ent-arq",type:"button",onclick:()=>{ entradaArquivados = !entradaArquivados; renderEntrada(); }}, entradaArquivados ? "Voltar aos novos" : "Ver arquivados"));
 
@@ -67,8 +68,8 @@ function openVirarItem(e){
   const slot = $("dlgSlot"); slot.textContent = "";
   const close = () => { slot.textContent = ""; };
   const opts = []; for (const [area, cfg] of Object.entries(AREAS)) for (const s of cfg.secs) if (s.kind !== "ritual") opts.push([s.kind, `${cfg.label}: ${s.label}`]);
-  const kind0 = e.source === "agenda" ? "compromisso" : "tarefa";
-  const day0 = e.source === "agenda" && e.data && e.data.inicio ? entDay.format(new Date(e.data.inicio)) : "";
+  const kind0 = e.source === "agenda" || (e.source === "whatsapp" && e.data && e.data.tipo === "compromisso") ? "compromisso" : "tarefa";
+  const day0 = e.source === "agenda" && e.data && e.data.inicio ? entDay.format(new Date(e.data.inicio)) : (e.source === "whatsapp" && e.data && /^\d{4}-\d{2}-\d{2}$/.test(e.data.data || "") ? e.data.data : "");
   const err = h("p",{class:"err",hidden:true});
   const sel = h("select",{id:"vkK"}, ...opts.map(([k, l]) => h("option",{value:k, selected:k === kind0}, l)));
   const f = h("form",{class:"dlg",role:"dialog","aria-modal":"true","aria-labelledby":"vkT",autocomplete:"off"},

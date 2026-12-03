@@ -12,7 +12,7 @@ const CONECTORES = {
     configurar: () => openGoogleSetup()
   }
 };
-const FONTE_LABEL = { gmail:"Gmail", agenda:"Agenda", drive:"Drive" };
+const FONTE_LABEL = { gmail:"Gmail", agenda:"Agenda", drive:"Drive", whatsapp:"WhatsApp" };
 const INGEST_URL = () => ((window.IRIS_CONFIG && window.IRIS_CONFIG.SUPABASE_URL) || "") + "/functions/v1/ingest";
 
 async function conectoresEstado(){

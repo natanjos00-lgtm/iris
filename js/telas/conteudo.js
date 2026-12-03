@@ -1,0 +1,272 @@
+"use strict";
+/* ÍRIS · Agente de Conteúdo: escreve o post para cada rede, prepara a imagem (sua foto, card da ÍRIS ou imagem
+   gerada por IA) e abre a rede já com tudo pronto. Quem publica é você: nada sai da ÍRIS sem o seu toque.
+   Também recebe o que você compartilha (do WhatsApp ou da galeria) e decide com você para onde vai. */
+
+const REDES = {
+  linkedin:  { nome:"LinkedIn",  max:3000, url:t => "https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(t) },
+  instagram: { nome:"Instagram", max:2200, url:() => "https://www.instagram.com/" },
+  facebook:  { nome:"Facebook",  max:5000, url:() => "https://www.facebook.com/" },
+  threads:   { nome:"Threads",   max:500,  url:t => "https://www.threads.net/intent/post?text=" + encodeURIComponent(t) },
+  x:         { nome:"X",         max:280,  url:t => "https://x.com/intent/post?text=" + encodeURIComponent(t) }
+};
+const TONS = [["profissional","Profissional"],["inspirador","Inspirador"],["leve","Leve"],["didatico","Didático"],["pessoal","Pessoal, contando uma história"]];
+const FORMATOS = { retrato:[1080,1350,"Retrato 4:5"], quadrado:[1080,1080,"Quadrado"], paisagem:[1200,627,"Paisagem (link)"] };
+const ESTILOS = {
+  perola:  { nome:"Pérola",  bg:["#FBF6FA","#EBD3E3"], ink:"#2A1630", sub:"#9C4F7E" },
+  noite:   { nome:"Noite",   bg:["#1A1024","#07050B"], ink:"#FBF4F8", sub:"#E9A8CB" },
+  rosa:    { nome:"Rosa",    bg:["#E9A8CB","#B9A3E3"], ink:"#24132C", sub:"#FFFFFF" }
+};
+
+const ct = { tema:"", redes:new Set(["linkedin"]), tom:"profissional", textos:{}, titulo:"", promptIA:"",
+  modo:"card", formato:"retrato", estilo:"perola", tituloNaImagem:true, fotos:[], iaImg:null, iaBusy:false, txtBusy:false,
+  final:null, postId:null, hist:[], histLoaded:false, compart:null };
+
+/* ---------- histórico (tabela posts; imagens ficam no aparelho) ---------- */
+async function conteudoHist(){
+  if (!window.irisSb) return;
+  const { data, error } = await irisSb.from("posts").select("*").order("created_at",{ ascending:false }).limit(20);
+  if (!error) { ct.hist = data || []; ct.histLoaded = true; }
+}
+async function conteudoSalvar(patch){
+  if (!window.irisSb) return;
+  const row = Object.assign({ tema:ct.tema, redes:[...ct.redes], textos:ct.textos,
+    imagem:{ modo:ct.modo, formato:ct.formato, estilo:ct.estilo, titulo:ct.titulo, promptIA:ct.modo === "ia" ? ct.promptIA : "", geradaPorIA:ct.modo === "ia" }, updated_at:new Date().toISOString() }, patch || {});
+  try {
+    if (ct.postId) { await irisSb.from("posts").update(row).eq("id", ct.postId); }
+    else { const { data } = await irisSb.from("posts").insert(row).select("id").single(); if (data) ct.postId = data.id; }
+  } catch {}
+}
+
+/* ---------- textos ---------- */
+async function conteudoEscrever(){
+  const tema = ($("ctTema") || {}).value || ct.tema; ct.tema = tema.trim();
+  if (ct.tema.length < 4) { toast("Conte em uma ou duas frases sobre o que é o post."); return; }
+  if (!ct.redes.size) { toast("Escolha pelo menos uma rede."); return; }
+  if (!sample || !sample.json) { toast("A IA não está disponível agora."); return; }
+  ct.txtBusy = true; renderConteudo();
+  const redes = [...ct.redes].map(r => `${r} (até ${REDES[r].max} caracteres)`).join(", ");
+  const tom = (TONS.find(t => t[0] === ct.tom) || TONS[0])[1];
+  try {
+    const out = await sample.json(`Você é a ÍRIS, assistente de conteúdo de ${PERFIL.nome || "uma pessoa"}, ${PERFIL.descricao}. Escreva um post sobre a ideia abaixo, na voz dela (primeira pessoa), em português do Brasil, tom ${tom}.
+Ideia: """${ct.tema}"""
+Regras: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Nada de clichês de coach. Frases curtas, parágrafos de 1 a 2 linhas, abertura que prenda nas 2 primeiras linhas. Hashtags: no máximo 3, só no fim, só se fizerem sentido. Adapte a cada rede: ${redes}.
+Responda só com JSON: {"titulo": "frase curta e forte para escrever numa imagem (até 8 palavras)", "textos": {${[...ct.redes].map(r => `"${r}": "texto"`).join(", ")}}, "imagemPrompt": "descrição EM INGLÊS de uma imagem ilustrativa para o post, sem texto escrito na imagem, sem pessoas reais identificáveis, estilo fotográfico editorial, luz suave, tons pérola e rosados"}`, { cache:false });
+    const tx = out && out.textos || {};
+    for (const r of ct.redes) if (typeof tx[r] === "string") ct.textos[r] = tx[r].trim();
+    if (out && out.titulo) ct.titulo = String(out.titulo).trim().slice(0,90);
+    if (out && out.imagemPrompt) ct.promptIA = String(out.imagemPrompt).trim().slice(0,1200);
+    await conteudoSalvar({ status:"rascunho" });
+  } catch { toast("Não consegui escrever agora. Tente de novo em instantes."); }
+  ct.txtBusy = false; renderConteudo(); conteudoDesenhar();
+}
+
+/* ---------- imagem ---------- */
+async function conteudoGerarIA(){
+  const p = (($("ctPrompt") || {}).value || ct.promptIA).trim(); ct.promptIA = p;
+  if (p.length < 3) { toast("Descreva a imagem que você quer."); return; }
+  ct.iaBusy = true; renderConteudo();
+  try {
+    const ses = (await irisSb.auth.getSession()).data.session;
+    const r = await fetch("/api/imagem", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer " + (ses && ses.access_token || "") }, body:JSON.stringify({ prompt:p }) });
+    if (!r.ok) { let d = ""; try { const j = await r.json(); d = j.detalhe || j.erro || ""; } catch {} throw new Error(d || ("HTTP " + r.status)); }
+    ct.iaImg = await createImageBitmap(await r.blob());
+  } catch (e) { toast("Não consegui gerar a imagem: " + String(e && e.message || e).slice(0,140)); }
+  ct.iaBusy = false; renderConteudo(); conteudoDesenhar();
+}
+
+function ctWrap(g, text, maxW){
+  const words = String(text).split(/\s+/).filter(Boolean), lines = []; let line = "";
+  for (const w of words) { const t = line ? line + " " + w : w; if (g.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line); return lines;
+}
+function ctCover(g, img, W, H){ const s = Math.max(W / img.width, H / img.height), w = img.width * s, hh = img.height * s; g.drawImage(img, (W - w) / 2, (H - hh) / 2, w, hh); }
+
+async function conteudoDesenhar(){
+  const cv = $("ctCanvas"); if (!cv) return;
+  const [W, H] = FORMATOS[ct.formato]; cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), E = ESTILOS[ct.estilo];
+  try { await document.fonts.load('300 64px "Jost"'); await document.fonts.load('500 24px "JetBrains Mono"'); } catch {}
+  const bg = ct.modo === "foto" ? ct.fotos[0] : ct.modo === "ia" ? ct.iaImg : null;
+  if (bg) ctCover(g, bg, W, H);
+  else { const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, E.bg[0]); gr.addColorStop(1, E.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalAlpha = .18; g.strokeStyle = E.sub; g.lineWidth = 2; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(W * .82, H * .18, 90 + i * 70, 0, Math.PI * 2); g.stroke(); } g.globalAlpha = 1; }
+  const titulo = (ct.tituloNaImagem || !bg) ? ct.titulo : "";
+  if (titulo) {
+    const pad = Math.round(W * .08), maxW = W - pad * 2;
+    let size = Math.round(W * (bg ? .068 : .085)); g.font = `300 ${size}px Jost, sans-serif`;
+    let lines = ctWrap(g, titulo, maxW); while (lines.length > 4 && size > 36) { size -= 4; g.font = `300 ${size}px Jost, sans-serif`; lines = ctWrap(g, titulo, maxW); }
+    const lh = size * 1.12, blockH = lines.length * lh;
+    if (bg) { const sh = g.createLinearGradient(0, H - blockH - pad * 2.6, 0, H); sh.addColorStop(0, "rgba(10,5,14,0)"); sh.addColorStop(1, "rgba(10,5,14,.78)"); g.fillStyle = sh; g.fillRect(0, H - blockH - pad * 2.6, W, blockH + pad * 2.6); }
+    const y0 = bg ? H - pad - blockH + size * .85 : (H - blockH) / 2 + size * .85;
+    g.fillStyle = bg ? "#FFFFFF" : E.ink; g.textBaseline = "alphabetic";
+    lines.forEach((l, i) => g.fillText(l, pad, y0 + i * lh));
+    g.font = `500 ${Math.round(W * .018)}px "JetBrains Mono", monospace`; g.fillStyle = bg ? "rgba(255,255,255,.85)" : E.sub;
+    const nome = (PERFIL.nome || "").toUpperCase(); if (nome) g.fillText(nome.split("").join(" "), pad, bg ? y0 - size * 1.1 : pad + 10);
+  }
+  ct.final = null;
+}
+function conteudoBlob(){ return new Promise(res => { const cv = $("ctCanvas"); if (!cv) return res(null); cv.toBlob(b => res(b), "image/jpeg", .92); }); }
+
+/* ---------- publicar: você revisa e publica; a ÍRIS só prepara ---------- */
+async function conteudoPostar(rede){
+  const texto = (ct.textos[rede] || "").trim();
+  if (!texto) { toast("Escreva ou gere o texto para " + REDES[rede].nome + " primeiro."); return; }
+  const blob = await conteudoBlob();
+  let copiou = false; try { await navigator.clipboard.writeText(texto); copiou = true; } catch {}
+  const file = blob ? new File([blob], "iris-post-" + rede + ".jpg", { type:"image/jpeg" }) : null;
+  let foi = false;
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], text:texto }); foi = true; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  if (!foi) {
+    if (blob) { const a = h("a",{ href:URL.createObjectURL(blob), download:"iris-post-" + rede + ".jpg" }); document.body.append(a); a.click(); a.remove(); }
+    window.open(REDES[rede].url(texto), "_blank", "noopener");
+  }
+  toast(copiou ? "Texto copiado. Se a rede não trouxer o texto junto, é só colar." : "Imagem pronta. Confira o texto antes de publicar.");
+  const pub = Object.assign({}, (ct.hist.find(p => p.id === ct.postId) || {}).publicado || {}, { [rede]: new Date().toISOString() });
+  await conteudoSalvar({ status:"aprovado", publicado:pub }); conteudoHist().then(renderConteudo);
+  if (window.irisPermissions) try { irisPermissions.audit("natalia", "abriu_rede_para_publicar", ct.postId, { rede }); } catch {}
+}
+
+function conteudoAbrir(p){
+  ct.postId = p.id; ct.tema = p.tema || ""; ct.redes = new Set(p.redes && p.redes.length ? p.redes : ["linkedin"]); ct.textos = Object.assign({}, p.textos);
+  const im = p.imagem || {}; ct.modo = im.modo === "foto" ? "card" : (im.modo || "card"); ct.formato = im.formato || "retrato"; ct.estilo = im.estilo || "perola"; ct.titulo = im.titulo || ""; ct.promptIA = im.promptIA || ""; ct.iaImg = null; ct.fotos = [];
+  renderConteudo(); conteudoDesenhar(); scrollTo({ top:0, behavior:"smooth" });
+}
+function conteudoNovo(){ Object.assign(ct, { tema:"", textos:{}, titulo:"", promptIA:"", fotos:[], iaImg:null, postId:null, modo:"card" }); renderConteudo(); conteudoDesenhar(); }
+
+/* ---------- tela ---------- */
+function renderConteudo(){
+  const v = $("v-conteudo"); if (!v) return;
+  if (!ct.histLoaded && window.irisSb) { ct.histLoaded = true; conteudoHist().then(() => { if (current === "conteudo") renderConteudo(); }); }
+  const keepTema = $("ctTema") ? $("ctTema").value : ct.tema; ct.tema = keepTema;
+  v.textContent = "";
+  v.append(h("div",{class:"area-h"}, h("div",null, h("div",{class:"eyebrow"},"Agente de Conteúdo"), h("h1",{class:"t"},"Conteúdo"),
+    h("p",{class:"lede"},"Você conta a ideia; a ÍRIS escreve para cada rede e prepara a imagem. Quem publica é você."))));
+
+  const grid = h("div",{class:"area-grid ct-grid"});
+  // 1. ideia
+  const redes = h("div",{class:"ct-chips",role:"group","aria-label":"Redes"});
+  for (const [k, r] of Object.entries(REDES)) redes.append(h("button",{class:"chip"+(ct.redes.has(k)?" on":""),type:"button","aria-pressed":String(ct.redes.has(k)),onclick:()=>{ ct.tema = $("ctTema").value; ct.redes.has(k) ? ct.redes.delete(k) : ct.redes.add(k); renderConteudo(); }}, r.nome));
+  const tom = h("select",{id:"ctTom",onchange:e=>{ ct.tom = e.target.value; }}, ...TONS.map(([k,l]) => h("option",{value:k,selected:k === ct.tom},l)));
+  grid.append(h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"1. A ideia"), ct.postId ? h("button",{class:"link",type:"button",onclick:conteudoNovo},"Novo post") : null),
+    h("label",null,"Sobre o que é o post?", h("textarea",{id:"ctTema",rows:"4",placeholder:"Ex.: aprendi no estágio que escutar antes de responder muda a conversa…"}, ct.tema)),
+    h("div",{class:"small muted",style:"margin:10px 0 6px"},"Onde vai sair"), redes,
+    h("label",{style:"margin-top:10px"},"Tom", tom),
+    h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:conteudoEscrever}, ct.txtBusy ? "Escrevendo…" : (Object.keys(ct.textos).length ? "Escrever de novo" : "Escrever os textos")))));
+
+  // 2. textos
+  const tx = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"2. Os textos")));
+  if (!Object.keys(ct.textos).length) tx.append(h("p",{class:"small muted"},"Depois de escrever, cada rede aparece aqui para você ajustar."));
+  for (const k of ct.redes) { const r = REDES[k], val = ct.textos[k] || "";
+    const cnt = h("span",{class:"small muted ct-cnt"}, `${val.length}/${r.max}`);
+    tx.append(h("label",{class:"ct-rede"}, h("span",{class:"ct-rh"}, r.nome, cnt),
+      h("textarea",{rows:"7",oninput:e=>{ ct.textos[k] = e.target.value; cnt.textContent = `${e.target.value.length}/${r.max}`; cnt.classList.toggle("ct-over", e.target.value.length > r.max); }}, val))); }
+  if (Object.keys(ct.textos).length) tx.append(h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:()=>{ conteudoSalvar(); toast("Rascunho guardado."); }},"Guardar rascunho")));
+  grid.append(tx);
+
+  // 3. imagem
+  const im = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"3. A imagem")));
+  const modos = h("div",{class:"ct-chips",role:"group","aria-label":"Tipo de imagem"});
+  for (const [k, l] of [["foto","Sua foto"],["card","Card da ÍRIS"],["ia","Gerar com IA"]]) modos.append(h("button",{class:"chip"+(ct.modo === k ? " on" : ""),type:"button","aria-pressed":String(ct.modo === k),onclick:()=>{ ct.modo = k; renderConteudo(); conteudoDesenhar(); }}, l));
+  im.append(modos);
+  if (ct.modo === "foto") im.append(h("label",{class:"btn ghost ct-file"},"Escolher foto", h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{ const f = e.target.files && e.target.files[0]; if (!f) return; try { ct.fotos = [await createImageBitmap(f)]; } catch { toast("Não consegui abrir essa foto."); } conteudoDesenhar(); }})));
+  if (ct.modo === "ia") {
+    im.append(h("label",null,"Descreva a imagem (a ÍRIS sugere a partir do post)", h("textarea",{id:"ctPrompt",rows:"3",oninput:e=>{ ct.promptIA = e.target.value; }}, ct.promptIA)),
+      h("p",{class:"small ct-aviso"},"Imagem gerada por IA: use como ilustração, nunca como se fosse uma foto real sua ou de um acontecimento."),
+      h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",disabled:ct.iaBusy,onclick:conteudoGerarIA}, ct.iaBusy ? "Gerando… (uns 10 segundos)" : (ct.iaImg ? "Gerar outra" : "Gerar imagem"))));
+  }
+  const fmt = h("select",{onchange:e=>{ ct.formato = e.target.value; conteudoDesenhar(); }}, ...Object.entries(FORMATOS).map(([k,f]) => h("option",{value:k,selected:k === ct.formato},f[2])));
+  const est = h("select",{onchange:e=>{ ct.estilo = e.target.value; conteudoDesenhar(); }}, ...Object.entries(ESTILOS).map(([k,s]) => h("option",{value:k,selected:k === ct.estilo},s.nome)));
+  im.append(...[h("label",null,"Frase na imagem", h("input",{type:"text",value:ct.titulo,maxlength:"90",oninput:e=>{ ct.titulo = e.target.value; conteudoDesenhar(); }})),
+    h("div",{class:"ct-row"}, h("label",null,"Formato", fmt), ct.modo === "card" ? h("label",null,"Cores", est) : null),
+    ct.modo !== "card" ? h("label",{class:"ct-check"}, h("input",{type:"checkbox",checked:ct.tituloNaImagem,onchange:e=>{ ct.tituloNaImagem = e.target.checked; conteudoDesenhar(); }}), " Escrever a frase por cima") : null,
+    h("div",{class:"ct-prev"}, h("canvas",{id:"ctCanvas","aria-label":"Prévia da imagem do post",role:"img"}))].filter(Boolean));
+  grid.append(im);
+
+  // 4. publicar
+  const pub = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"4. Publicar")),
+    h("p",{class:"small muted"},"Ao tocar, a ÍRIS copia o texto e abre a rede com a imagem. Você confere e publica lá."));
+  const acts = h("div",{class:"ct-pub"});
+  const P = (ct.hist.find(p => p.id === ct.postId) || {}).publicado || {};
+  for (const k of ct.redes) acts.append(h("button",{class:"btn "+(ct.textos[k] ? "olive" : "ghost"),type:"button",onclick:()=>conteudoPostar(k)}, (P[k] ? "Abrir de novo no " : "Postar no ") + REDES[k].nome));
+  pub.append(acts);
+  grid.append(pub);
+
+  // histórico
+  const hi = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"Posts")));
+  if (!ct.hist.length) hi.append(h("p",{class:"small muted"},"Os posts que você preparar ficam aqui."));
+  else hi.append(h("ul",{class:"items"}, ...ct.hist.map(p => { const env = Object.keys(p.publicado || {});
+    return h("li",{class:"item ap"}, h("div",{style:"min-width:0"}, h("span",{class:"ttl",style:"text-decoration:none;color:var(--ink)"}, (p.tema || "(sem tema)").slice(0,90)),
+      h("div",{class:"meta"}, [agWhen(p.created_at), env.length ? "enviado para " + env.map(r => (REDES[r] || {}).nome || r).join(", ") : "rascunho", (p.imagem || {}).geradaPorIA ? "imagem por IA" : ""].filter(Boolean).join(" · "))),
+      h("div",{class:"row-end",style:"margin-top:0"}, h("button",{class:"btn ghost",type:"button",onclick:()=>conteudoAbrir(p)},"Abrir"))); })));
+  grid.append(hi);
+  v.append(grid);
+  setTimeout(conteudoDesenhar, 0);
+}
+
+/* ---------- o que chega pelo "Compartilhar" do celular (WhatsApp, galeria, outros apps) ---------- */
+async function compartilhadoLer(){
+  if (!/[?&]compartilhado=1/.test(location.search)) return null;
+  history.replaceState(null, "", location.pathname + location.hash);
+  try {
+    const c = await caches.open("iris-share"), r = await c.match("/__compartilhado.json"); if (!r) return null;
+    const meta = await r.json(), files = [];
+    for (const f of meta.files || []) { const fr = await c.match(f.key); if (fr) files.push(new File([await fr.blob()], f.name, { type:f.type })); await c.delete(f.key); }
+    await c.delete("/__compartilhado.json");
+    return { texto:[meta.title, meta.text, meta.url].filter(Boolean).join("\n").trim(), files };
+  } catch { return null; }
+}
+async function compartilhadoInicio(){
+  const d = await compartilhadoLer(); if (!d || (!d.texto && !d.files.length)) return;
+  abrirTrazer(d);
+}
+
+/* janela "Trazer do WhatsApp": o que veio compartilhado ou colado vira post ou entrada */
+function abrirTrazer(d){
+  d = d || { texto:"", files:[] };
+  const slot = $("dlgSlot"); slot.textContent = ""; const close = () => { slot.textContent = ""; };
+  const imgs = d.files.filter(f => /^image\//.test(f.type));
+  const ta = h("textarea",{id:"trTexto",rows:"6",placeholder:"Cole aqui a mensagem do WhatsApp"}, d.texto);
+  const err = h("p",{class:"err",hidden:true});
+  const f = h("form",{class:"dlg",role:"dialog","aria-modal":"true","aria-labelledby":"trT"},
+    h("h2",{class:"t",id:"trT"},"Chegou na ÍRIS"),
+    h("p",{class:"small muted"}, imgs.length ? `${imgs.length} imagem(ns) e o texto abaixo. O que você quer fazer?` : "O que você quer fazer com isso?"),
+    h("label",null,"Texto", ta),
+    imgs.length ? null : h("label",{class:"btn ghost ct-file"},"Juntar um print", h("input",{type:"file",accept:"image/*",hidden:true,onchange:e=>{ const x = e.target.files && e.target.files[0]; if (x) { imgs.push(x); toast("Print junto."); } }})),
+    err,
+    h("div",{class:"row-end",style:"margin-top:6px;flex-wrap:wrap"},
+      h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"),
+      h("button",{class:"btn ghost",type:"button",onclick:async()=>{ const t = ta.value.trim();
+        ct.tema = t; ct.fotos = []; for (const x of imgs.slice(0,1)) try { ct.fotos.push(await createImageBitmap(x)); } catch {}
+        if (ct.fotos.length) ct.modo = "foto"; ct.postId = null; ct.textos = {}; close(); location.hash = "#conteudo"; setTimeout(() => { renderConteudo(); conteudoDesenhar(); }, 50); }},"Virar post"),
+      h("button",{class:"btn olive",type:"submit",id:"trGo"},"Mandar para a Entrada")));
+  f.onsubmit = async ev => { ev.preventDefault();
+    const t = ta.value.trim(); if (!t && !imgs.length) { err.hidden = false; err.textContent = "Cole o texto ou junte um print."; return; }
+    $("trGo").disabled = true; $("trGo").textContent = "Lendo…";
+    const ok = await triarWhatsapp(t, imgs);
+    if (ok) { close(); toast("Está na Entrada. Lá você decide se vira tarefa."); location.hash = "#entrada"; refreshEntradaBadge(); }
+    else { $("trGo").disabled = false; $("trGo").textContent = "Mandar para a Entrada"; err.hidden = false; err.textContent = "Não consegui guardar agora. Tente de novo."; } };
+  const ov = h("div",{class:"overlay",onclick:x => { if (x.target === ov) close(); }}, f);
+  ov.addEventListener("keydown", x => { if (x.key === "Escape") close(); });
+  slot.append(ov); setTimeout(() => ta.focus(), 0);
+}
+
+/* Agente de Triagem (WhatsApp): resume, sugere o que fazer e guarda na Entrada. Não responde ninguém. */
+async function triarWhatsapp(texto, imgs){
+  let tri = null;
+  if (sample && sample.json) try {
+    tri = await sample.json(`Você é a ÍRIS fazendo a triagem de algo que ${PERFIL.nome || "a usuária"} trouxe do WhatsApp (texto e/ou print). Hoje é ${today()}.
+Texto: """${(texto || "").slice(0, 6000)}"""
+Diga o que isso pede dela. Não invente nada que não esteja no conteúdo. Responda só com JSON: {"titulo": "ação curta começando por verbo (até 12 palavras)", "remetente": "quem mandou, se aparecer, senão vazio", "tipo": "tarefa|compromisso|responder|informacao", "data": "AAAA-MM-DD se houver prazo ou data, senão vazio", "resumo": "uma frase"}`, imgs.length ? { images:imgs.slice(0,2), cache:false } : { cache:false });
+  } catch {}
+  const uid = (await irisSb.auth.getUser()).data.user; if (!uid) return false;
+  const row = { user_id:uid.id, source:"whatsapp", external_id:"wa-" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    kind: tri && tri.tipo === "compromisso" ? "evento" : "mensagem",
+    title: String(tri && tri.titulo || (texto || "Print do WhatsApp").split("\n")[0]).slice(0,240),
+    snippet: String(tri && tri.resumo || texto || "").slice(0,500), sender: String(tri && tri.remetente || "").slice(0,120),
+    occurred_at: new Date().toISOString(), data:{ texto:(texto || "").slice(0,8000), prints:imgs.length, data:tri && tri.data || null, tipo:tri && tri.tipo || null }, triage: tri || null };
+  const { error } = await irisSb.from("inbox_events").insert(row);
+  return !error;
+}

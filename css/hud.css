@@ -315,3 +315,22 @@ html.cx-lock,html.cx-lock body{overflow:hidden}
 .ag-home{margin:8px auto 0;max-width:520px;font-size:13.5px;text-align:center}
 .ag-home a{color:var(--ink-2);text-decoration:none;border-bottom:1px dotted var(--hud1)}
 .ag-acts a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+/* ---------- Agente de Conteúdo ---------- */
+.ct-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
+.ct-card label{display:block;margin-top:8px}
+.ct-card textarea{width:100%;box-sizing:border-box;resize:vertical;line-height:1.45}
+.ct-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.ct-rede{margin-top:12px}
+.ct-rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:500}
+.ct-cnt.ct-over{color:#E0607E}
+.ct-row{display:flex;gap:10px;flex-wrap:wrap}.ct-row label{flex:1;min-width:140px}
+.ct-check{display:flex!important;align-items:center;gap:6px}
+.ct-file{display:inline-flex;margin-top:8px;cursor:pointer}
+.ct-aviso{border-left:2px solid var(--olive);padding:4px 8px;background:var(--olive-soft);margin:8px 0}
+.ct-prev{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--tile)}
+.ct-prev canvas{display:block;width:100%;height:auto}
+.ct-pub{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ent-wa{margin-top:10px}
+.ct-card label:not(.ct-check):not(.ct-file)>input,.ct-card label:not(.ct-check):not(.ct-file)>select,.ct-card label>textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px}
+.dlg .ct-file{width:auto;align-self:flex-start;padding:8px 14px}
