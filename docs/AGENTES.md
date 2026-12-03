@@ -48,3 +48,11 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - A usuária cria uma chave de API num Power-Up dela e autoriza um token **só de leitura** (`scope=read`, `expiration=never`). Chave e token ficam em `conector_segredos` (RLS sem políticas; acesso revogado para anon/authenticated), e o app nunca lê o token de volta.
 - Ela escolhe até 60 listas (tocar no nome do quadro marca todas dele). Os cartões abertos vão para a tabela `ideias` (upsert por `external_id`, sem mexer no status). "Usar" preenche a ideia do post e, quando o post é guardado, a ideia fica como `usada`. "Arquivar" só vale na ÍRIS; no Trello nada muda.
 - Agenda: `iris-trello-ideias`, às 06:40 e 18:40 em Salvador (`supabase/sql/trello_cron.sql`).
+
+## Post da semana: o agente toma a iniciativa (ativo desde 02/12/2026)
+- Função `agente-conteudo`, agendada para **toda terça às 08:00** em Salvador (`supabase/sql/post_da_semana_cron.sql`).
+- O agente escolhe uma ideia nova do Trello: prefere as listas de ordem de postagem, evita Reels, fotos e listas pessoais, e não repete a lista das últimas 3 semanas. Ele escreve o texto do LinkedIn e o do Instagram com a IA do projeto (Gemini, com reserva no Groq), cria o rascunho em `posts` (`origem = 'agente'`) e uma proposta `publicar_post` em `proposals`, e manda uma notificação no celular: "Post da semana pronto. Posso publicar?".
+- Se o post anterior ainda está esperando decisão, o agente não cria outro: só lembra dele.
+- **Nunca publica sozinho.** No app, a usuária revisa e escolhe entre "Aprovar e publicar no LinkedIn", "Pedir outra versão" e "Recusar este post".
+- Função `linkedin`: OAuth com o app de desenvolvedora da própria usuária (Share on LinkedIn + OpenID Connect, ambos gratuitos), endereço de retorno `…/functions/v1/linkedin`, token de cerca de 60 dias guardado em `conector_segredos`. A ação `publicar` envia a imagem e cria o post pela Posts API (`LinkedIn-Version` 202609, texto no formato "little text"). O publicar exige dois toques.
+- Instagram continua com o compartilhamento: a API oficial só publica em contas profissionais ligadas a uma página do Facebook.

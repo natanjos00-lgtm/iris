@@ -349,3 +349,7 @@ button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;t
 .ct-card textarea:focus,.ct-card input[type=text]:focus,.ct-card select:focus{outline:none;border-color:var(--olive);box-shadow:0 0 0 3px var(--olive-soft)}
 .ct-card select option{background:var(--card);color:var(--ink)}
 .ct-prev{max-width:420px;margin-left:auto;margin-right:auto}
+.ct-banner{border:1px solid var(--olive);background:var(--olive-soft);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.5;color:var(--ink)}
+.ct-aprovar{box-shadow:0 0 0 1px var(--olive),var(--glow,none)}
+.ct-dec{margin-top:10px}
+.ct-copia{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}.ct-copia code{font-size:12px;word-break:break-all;background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:6px 8px;flex:1;min-width:0}
