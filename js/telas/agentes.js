@@ -8,14 +8,14 @@ const AGENTES = [
   { id: "conteudo", nome: "Conteúdo", faz: "Toda terça às 8h escolhe uma ideia do seu Trello, escreve para LinkedIn e Instagram, monta a imagem e te pergunta se pode publicar. Também cria posts quando você pede.", ativo: true, link: "#conteudo", botao: "Criar um post" },
   { id: "rotina", nome: "Resumo do dia", faz: "Todo dia às 7h junta agenda, tarefas, WhatsApp, Finanças e posts num aviso só, e sugere o que remarcar e o que priorizar. Você aprova ou recusa com um toque.", ativo: true, link: "#inicio", botao: "Ver o meu dia", acaoFn: "resumoGerar", acao: "Gerar agora" },
   { id: "triagem", nome: "Triagem do WhatsApp", faz: "Você compartilha uma mensagem ou print do WhatsApp com a ÍRIS; ela resume, sugere a tarefa e a data e guarda na Entrada. Nunca responde ninguém.", ativo: true, link: "#entrada", botao: "Abrir a Entrada", acao: "Trazer do WhatsApp" },
-  { id: "projetos", nome: "Projetos", faz: "Vai acompanhar os projetos e apontar o que está parado.", ativo: false },
+  { id: "projetos", nome: "Projetos", faz: "Toda segunda às 8h30 olha seus projetos, encontra o que está sem próximo passo, parado ou com prazo chegando, e sugere um passo pequeno para cada. Você aprova ou recusa.", ativo: true, link: "#projetos", botao: "Ver os projetos", acaoFn: "projetosRevisar", acao: "Revisar agora" },
   { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
   { id: "conhecimento", nome: "Memória", faz: "Guarda o que vocês combinam (preferências, decisões, projetos, aprendizados) com origem e data, e usa nas conversas. Você vê, corrige e apaga.", ativo: true, link: "#memoria", botao: "Abrir a Memória" }
 ];
 const agWhen = iso => { try { return new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
 const AG_STATUS = { ok: "Em dia", aguardando: "Esperando dados", erro: "Não conseguiu rodar" };
 
-function agentesRemote(d){ agentesDoc = d || null; if (current === "agentes") renderAgentes(); if (current === "inicio") try { agentesHomeLine(); } catch {} }
+function agentesRemote(d){ agentesDoc = d || null; if (current === "agentes") renderAgentes(); if (current === "projetos") try { projetosPainel(); } catch {} if (current === "inicio") try { agentesHomeLine(); } catch {} }
 
 async function agentesRodar(){
   if (agBusy || !window.irisSb) return; agBusy = true; renderAgentes();

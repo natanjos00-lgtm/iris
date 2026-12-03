@@ -81,3 +81,10 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - Chat e voz (`persona()`): entram as memórias essenciais e altas, mais as que têm a ver com as últimas mensagens dela. As sensíveis só entram quando o assunto aparece.
 - Ferramenta `guardar_memoria` (interna): a ÍRIS anota preferências e decisões duradouras durante a conversa, avisa com "Anotei na memória" e oferece Desfazer.
 - Memórias iniciais (14): perfil (do LinkedIn e do Prompt Mestre), princípios da Constituição, preferências de texto, decisões desta semana, os 6 projetos do Notion e a moto, com a origem de cada uma.
+
+## Agente de Projetos (03/12/2026)
+- **O que faz:** toda segunda às 8h30 (cron `iris-agente-projetos`, função `projetos`) olha os projetos em andamento e em planejamento. Encontra os que estão sem próximo passo, parados (14 dias em andamento, 21 em planejamento) ou com prazo em até 7 dias. Para até 3 deles, sugere UM passo pequeno com a IA gratuita (Gemini/Groq), sem inventar fatos: se falta objetivo, o passo é escrevê-lo.
+- **Autorização:** cada sugestão vira um pedido em Aprovações (`proximo_passo_projeto`, origem `agente:projetos`) e aparece no painel da área Projetos com "Pode / Não". Ao aprovar, grava o passo no projeto e cria a tarefa na área Projetos. Não repete sugestão enquanto houver uma pendente para o mesmo projeto; "Pausar avisos até" silencia um projeto.
+- **Painel:** topo da área Projetos — status, prioridade, prazo, próximo passo, há quantos dias parado, "Mexi hoje", editar, novo projeto, "Revisar agora".
+- **Dados:** tabela `projetos` (RLS só da dona); 6 projetos iniciais vieram do Notion.
+- **Custo:** R$ 0,00.
