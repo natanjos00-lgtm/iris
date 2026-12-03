@@ -173,7 +173,7 @@ async function conteudoEscrever(){
   try {
     const out = await sample.json(`Você é a ÍRIS, assistente de conteúdo de ${PERFIL.nome || "uma pessoa"}, ${PERFIL.descricao}. Escreva um post sobre a ideia abaixo, na voz dela (primeira pessoa), em português do Brasil, tom ${tom}.
 Ideia: """${ct.tema}"""${ct.contexto ? `\nDe onde veio (organização dela no Trello, use como pista de pilar e formato): ${ct.contexto}. Se a lista indicar Reels, escreva a legenda e, no começo do texto do Instagram, um roteiro curto do vídeo (gancho, 3 a 5 falas, fechamento).` : ""}
-Regras gerais: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Nada de clichês de coach.
+Regras gerais: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Não atribua a ela experiências, atendimentos, prática clínica, títulos ou credenciais que a ideia não mencione (ela é estudante). Nada de clichês de coach.
 Cada rede tem linguagem própria. Escreva um texto DIFERENTE para cada uma (não é o mesmo texto encurtado), seguindo:
 ${[...ct.redes].map(r => "- " + GUIA_REDE[r]).join("\n")}
 Responda só com JSON: {"titulo": "frase curta e forte para escrever numa imagem (até 8 palavras)", "textos": {${[...ct.redes].map(r => `"${r}": "texto"`).join(", ")}}, "imagemPrompt": "descrição EM INGLÊS de uma imagem ilustrativa para o post, sem texto escrito na imagem, sem pessoas reais identificáveis, estilo fotográfico editorial, luz suave, tons pérola e rosados"}`, { cache:false });
@@ -233,7 +233,7 @@ async function conteudoDesenhar(){
   }
   ct.final = null;
 }
-function conteudoBlob(){ return new Promise(res => { const cv = $("ctCanvas"); if (!cv) return res(null); cv.toBlob(b => res(b), "image/jpeg", .92); }); }
+async function conteudoBlob(){ await conteudoDesenhar(); return new Promise(res => { const cv = $("ctCanvas"); if (!cv) return res(null); cv.toBlob(b => res(b), "image/jpeg", .92); }); }
 
 /* ---------- publicar: você revisa e publica; a ÍRIS só prepara ---------- */
 async function conteudoPostar(rede){
@@ -257,11 +257,13 @@ async function conteudoPostar(rede){
 }
 
 function conteudoAbrir(p){
+  ct.prop = p.proposal_id && p.status !== "publicado" ? { id:p.proposal_id, status:null } : null; ct.origemAgente = p.origem === "agente";
+  if (ct.prop) irisSb.from("proposals").select("id,status,reason").eq("id", p.proposal_id).maybeSingle().then(r => { if (r.data && ct.postId === p.id) { ct.prop = r.data; if (current === "conteudo") renderConteudo(); } });
   ct.postId = p.id; setTema(p.tema || ""); ct.redes = new Set(p.redes && p.redes.length ? p.redes : ["linkedin"]); ct.textos = Object.assign({}, p.textos);
   const im = p.imagem || {}; ct.modo = im.modo === "foto" ? "card" : (im.modo || "card"); ct.formato = im.formato || "retrato"; ct.estilo = im.estilo || "perola"; ct.titulo = im.titulo || ""; ct.promptIA = im.promptIA || ""; ct.iaImg = null; ct.fotos = [];
   renderConteudo(); conteudoDesenhar(); scrollTo({ top:0, behavior:"smooth" });
 }
-function conteudoNovo(){ setTema(""); Object.assign(ct, { textos:{}, titulo:"", promptIA:"", fotos:[], iaImg:null, postId:null, modo:"card" }); renderConteudo(); conteudoDesenhar(); }
+function conteudoNovo(){ setTema(""); Object.assign(ct, { prop:null, origemAgente:false, textos:{}, titulo:"", promptIA:"", fotos:[], iaImg:null, postId:null, modo:"card" }); renderConteudo(); conteudoDesenhar(); }
 
 /* ---------- tela ---------- */
 function renderConteudo(){
@@ -277,6 +279,8 @@ function renderConteudo(){
   const redes = h("div",{class:"ct-chips",role:"group","aria-label":"Redes"});
   for (const [k, r] of Object.entries(REDES)) redes.append(h("button",{class:"chip"+(ct.redes.has(k)?" on":""),type:"button","aria-pressed":String(ct.redes.has(k)),onclick:()=>{ ct.tema = $("ctTema").value; ct.redes.has(k) ? ct.redes.delete(k) : ct.redes.add(k); renderConteudo(); }}, r.nome));
   const tom = h("select",{id:"ctTom",onchange:e=>{ ct.tom = e.target.value; }}, ...TONS.map(([k,l]) => h("option",{value:k,selected:k === ct.tom},l)));
+  if (ct.prop && ct.prop.status === "pendente") colA.append(h("div",{class:"ct-banner",role:"status"}, h("b",null,"A ÍRIS preparou este post para você. "),
+    (ct.prop.reason || "") + " Revise os textos e a imagem; nada é publicado sem o seu sim."));
   colA.append(h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"1. A ideia"), ct.postId ? h("button",{class:"link",type:"button",onclick:conteudoNovo},"Novo post") : null),
     h("label",null,"Sobre o que é o post?", h("textarea",{id:"ctTema",rows:"4",placeholder:"Ex.: aprendi no estágio que escutar antes de responder muda a conversa…"}, ct.tema)),
     h("div",{class:"small muted",style:"margin:10px 0 6px"},"Onde vai sair"), redes,
@@ -284,6 +288,7 @@ function renderConteudo(){
     h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:conteudoEscrever}, ct.txtBusy ? "Escrevendo…" : (Object.keys(ct.textos).length ? "Escrever de novo" : "Escrever os textos")))));
 
   // ideias do Trello, ao lado da ideia
+  colB.append(agendaCard(), linkedinCard());
   colB.append(trelloCard());
   if (!ct.trello && window.irisSb && !ct.trLoading) { ct.trLoading = true; trelloCarregar(); }
 
@@ -317,12 +322,19 @@ function renderConteudo(){
   colA.append(im);
 
   // 4. publicar
-  const pub = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"4. Publicar")),
-    h("p",{class:"small muted"},"Ao tocar, a ÍRIS copia o texto e abre a rede com a imagem. Você confere e publica lá."));
+  const liOn = !!(ct.li && ct.li.conectado), pendente = ct.prop && ct.prop.status === "pendente";
+  const pub = h("section",{class:"card ct-card" + (pendente ? " ct-aprovar" : "")}, h("div",{class:"card-h"}, h("h2",{class:"t"}, pendente ? "4. Aprovar" : "4. Publicar")),
+    h("p",{class:"small muted"}, liOn ? "LinkedIn: publica direto no seu perfil quando você confirma. Outras redes: a ÍRIS copia o texto e abre a rede com a imagem." : "Ao tocar, a ÍRIS copia o texto e abre a rede com a imagem. Você confere e publica lá."));
   const acts = h("div",{class:"ct-pub"});
   const P = (ct.hist.find(p => p.id === ct.postId) || {}).publicado || {};
-  for (const k of ct.redes) acts.append(h("button",{class:"btn "+(ct.textos[k] ? "olive" : "ghost"),type:"button",onclick:()=>conteudoPostar(k)}, (P[k] ? "Abrir de novo no " : "Postar no ") + REDES[k].nome));
+  for (const k of ct.redes) {
+    if (k === "linkedin" && liOn) acts.append(h("button",{class:"btn olive",type:"button",id:"ctLiPub",disabled:!!ct.liBusy,onclick:e=>linkedinPublicarClique(e.currentTarget)}, ct.liBusy ? "Publicando…" : P.linkedin ? "Publicar de novo no LinkedIn" : pendente ? "Aprovar e publicar no LinkedIn" : "Publicar no LinkedIn"));
+    else acts.append(h("button",{class:"btn "+(ct.textos[k] ? (liOn ? "ghost" : "olive") : "ghost"),type:"button",onclick:()=>conteudoPostar(k)}, (P[k] ? "Abrir de novo no " : "Postar no ") + REDES[k].nome));
+  }
   pub.append(acts);
+  if (pendente) pub.append(h("div",{class:"row-end ct-dec"},
+    h("button",{class:"btn ghost",type:"button",disabled:ct.txtBusy,onclick:()=>conteudoEscrever()},"Pedir outra versão"),
+    h("button",{class:"btn ghost",type:"button",onclick:propostaRecusar},"Recusar este post")));
   colA.append(pub);
 
   // histórico
@@ -335,6 +347,119 @@ function renderConteudo(){
   colB.append(hi);
   grid.append(colA, colB); v.append(grid);
   setTimeout(conteudoDesenhar, 0);
+}
+
+/* ---------- post da semana: a ÍRIS toma a iniciativa e pede autorização ---------- */
+async function propostaFechar(status, result){
+  if (!ct.prop) return; const id = ct.prop.id;
+  await irisSb.from("proposals").update({ status, decided_at:new Date().toISOString(), ...(status === "executada" ? { executed_at:new Date().toISOString(), result:result || {} } : {}) }).eq("id", id);
+  if (window.irisPermissions) try { irisPermissions.audit("natalia", status === "recusada" ? "recusou" : "aprovou", id, { title:"Post da semana" }); } catch {}
+  ct.prop = Object.assign({}, ct.prop, { status }); try { refreshApprovalsBadge(); } catch {}
+}
+async function propostaRecusar(){
+  await propostaFechar("recusada"); await irisSb.from("posts").update({ status:"arquivado" }).eq("id", ct.postId);
+  toast("Tudo bem, recusei este post. Na próxima terça eu preparo outro."); conteudoHist().then(renderConteudo);
+}
+function agendaCard(){
+  const c = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"Post da semana")),
+    h("p",{class:"small muted"},"Toda terça às 8h a ÍRIS escolhe uma ideia do seu Trello, escreve para LinkedIn e Instagram, monta a imagem e te pergunta se pode publicar."));
+  c.append(h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",disabled:!!ct.agBusy,onclick:async()=>{
+    ct.agBusy = true; renderConteudo();
+    const { data, error } = await irisSb.functions.invoke("agente-conteudo", { body:{} });
+    ct.agBusy = false;
+    if (error || !data) toast("Não consegui preparar agora. Tente de novo em instantes.");
+    else if (data.acao === "sem_ideias") toast("Não achei ideias novas no Trello.");
+    else { const id = data.post || null; await conteudoHist(); const p = ct.hist.find(x => x.id === id) || (data.proposta ? null : null);
+      if (p) conteudoAbrir(p); else if (data.acao === "lembrou") { toast("Ainda tem um post da semana esperando você."); abrirPostPendente(); } }
+    renderConteudo(); }}, ct.agBusy ? "Preparando… (até 1 minuto)" : "Preparar um agora")));
+  return c;
+}
+async function abrirPostPendente(){
+  const { data } = await irisSb.from("proposals").select("payload").eq("kind","publicar_post").eq("status","pendente").order("created_at",{ ascending:false }).limit(1);
+  const id = data && data[0] && data[0].payload && data[0].payload.post_id; if (id) abrirPostPorId(id);
+}
+async function abrirPostPorId(id){
+  const { data } = await irisSb.from("posts").select("*").eq("id", id).maybeSingle();
+  if (data) { if (!ct.hist.find(x => x.id === data.id)) ct.hist.unshift(data); conteudoAbrir(data); } else toast("Não achei esse post.");
+}
+
+/* ---------- LinkedIn: publicar direto, só com o seu toque ---------- */
+async function liCall(acao, extra){
+  const { data, error } = await irisSb.functions.invoke("linkedin", { body:Object.assign({ acao }, extra || {}) });
+  if (error) { let d = ""; try { d = (await error.context.json()).erro || ""; } catch {} return { ok:false, erro:d || "não consegui falar com o servidor" }; }
+  return data || { ok:false, erro:"sem resposta" };
+}
+async function linkedinCarregar(){ ct.li = await liCall("estado"); if (current === "conteudo") renderConteudo(); }
+function linkedinCard(){
+  const L = ct.li, c = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"LinkedIn")));
+  if (!L) { c.append(h("p",{class:"small muted"},"Carregando…")); if (window.irisSb && !ct.liLoading) { ct.liLoading = true; linkedinCarregar(); } return c; }
+  if (L.conectado) { const dias = L.expira ? Math.round((Date.parse(L.expira) - Date.now()) / 864e5) : null;
+    c.append(...[h("p",{class:"small"},"Conectado" + (L.nome ? " como " + L.nome : "") + ". Aprovar um post já publica no seu perfil."),
+      dias != null ? h("p",{class:"small " + (dias < 7 ? "ag-err" : "muted")}, dias < 7 ? `A autorização vence em ${Math.max(0,dias)} dia(s). Reconecte para não parar.` : `Autorização válida por mais ${dias} dias.`) : null,
+      dias != null && dias < 7 ? h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:linkedinAutorizar},"Reconectar")) : null].filter(Boolean));
+    return c; }
+  c.append(...[h("p",{class:"small muted"}, L.configurado ? "Falta autorizar a ÍRIS no LinkedIn." : "Conecte o app do LinkedIn para que aprovar um post já publique no seu perfil."),
+    h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",onclick:()=> L.configurado ? linkedinAutorizar() : abrirLinkedinSetup()}, L.configurado ? "Autorizar no LinkedIn" : "Conectar o LinkedIn")),
+    L.configurado ? h("button",{class:"link",type:"button",onclick:abrirLinkedinSetup},"Trocar ID e segredo do app") : null].filter(Boolean));
+  return c;
+}
+async function linkedinAutorizar(){
+  const r = await liCall("autorizar");
+  if (!r.ok || !r.url) { toast("Não consegui abrir a autorização: " + (r.erro || "")); return; }
+  location.href = r.url;
+}
+function abrirLinkedinSetup(){
+  const slot = $("dlgSlot"); slot.textContent = ""; const close = () => { slot.textContent = ""; };
+  const err = h("p",{class:"err",hidden:true});
+  const redirect = (ct.li && ct.li.redirect) || "https://dzmkqbcyiplhmdpmchii.supabase.co/functions/v1/linkedin";
+  const id = h("input",{type:"text",id:"liId",placeholder:"Client ID",spellcheck:"false",autocapitalize:"off"});
+  const sec = h("input",{type:"text",id:"liSec",placeholder:"Primary Client Secret",spellcheck:"false",autocapitalize:"off"});
+  const f = h("form",{class:"dlg ct-tr",role:"dialog","aria-modal":"true","aria-labelledby":"liT",autocomplete:"off"},
+    h("h2",{class:"t",id:"liT"},"Conectar o LinkedIn"),
+    h("ol",{class:"ct-passos small"},
+      h("li",null,"No app que você criou em ", h("a",{href:"https://www.linkedin.com/developers/apps",target:"_blank",rel:"noopener noreferrer"},"linkedin.com/developers/apps"), ", abra a aba ", h("b",null,"Products"), " e peça ", h("b",null,"Share on LinkedIn"), " e ", h("b",null,"Sign In with LinkedIn using OpenID Connect"), "."),
+      h("li",null,"Abra a aba ", h("b",null,"Auth"), ". Em ", h("b",null,"Authorized redirect URLs"), ", clique no lápis, adicione este endereço e salve:",
+        h("div",{class:"ct-copia"}, h("code",null,redirect), h("button",{class:"btn ghost",type:"button",onclick:async()=>{ try { await navigator.clipboard.writeText(redirect); toast("Endereço copiado."); } catch {} }},"Copiar"))),
+      h("li",null,"Ainda na aba Auth, copie o ", h("b",null,"Client ID"), " e o ", h("b",null,"Primary Client Secret"), " (clique no olho para mostrar) e cole aqui:")),
+    h("label",null,"Client ID", id), h("label",null,"Primary Client Secret", sec), err,
+    h("p",{class:"small muted"},"Eles ficam guardados só no servidor da ÍRIS. A ÍRIS só publica quando você toca em publicar."),
+    h("div",{class:"row-end",style:"margin-top:6px"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"), h("button",{class:"btn olive",type:"submit",id:"liGo"},"Guardar e autorizar")));
+  f.onsubmit = async ev => { ev.preventDefault(); $("liGo").disabled = true; $("liGo").textContent = "Guardando…";
+    const r = await liCall("salvar_app", { client_id:id.value, client_secret:sec.value });
+    if (!r.ok) { $("liGo").disabled = false; $("liGo").textContent = "Guardar e autorizar"; err.hidden = false; err.textContent = r.erro || "Não deu certo."; return; }
+    linkedinAutorizar(); };
+  const ov = h("div",{class:"overlay",onclick:x => { if (x.target === ov) close(); }}, f);
+  ov.addEventListener("keydown", x => { if (x.key === "Escape") close(); });
+  slot.append(ov); setTimeout(() => id.focus(), 0);
+}
+let liConfirmT = null;
+function linkedinPublicarClique(btn){
+  if (!btn.dataset.conf) { btn.dataset.conf = "1"; btn.textContent = "Toque de novo para publicar agora"; clearTimeout(liConfirmT); liConfirmT = setTimeout(() => { delete btn.dataset.conf; renderConteudo(); }, 5000); return; }
+  clearTimeout(liConfirmT); linkedinPublicar();
+}
+async function linkedinPublicar(){
+  const texto = (ct.textos.linkedin || "").trim(); if (!texto) { toast("Falta o texto do LinkedIn."); return; }
+  ct.liBusy = true; renderConteudo();
+  await conteudoSalvar();
+  const blob = await conteudoBlob(); let b64 = null;
+  if (blob) b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+  const r = await liCall("publicar", { texto, imagem:b64, alt:ct.titulo || ct.tema.slice(0,120), post_id:ct.postId });
+  ct.liBusy = false;
+  if (!r.ok) { toast("O LinkedIn não aceitou: " + (r.erro || "erro")); renderConteudo(); return; }
+  const pub = Object.assign({}, (ct.hist.find(p => p.id === ct.postId) || {}).publicado || {}, { linkedin:new Date().toISOString(), linkedinUrl:r.url });
+  await conteudoSalvar({ status:"publicado", publicado:pub });
+  if (ct.prop && ct.prop.status === "pendente") await propostaFechar("executada", { linkedin:r.url });
+  toast("Publicado no LinkedIn.", () => window.open(r.url, "_blank", "noopener"));
+  conteudoHist().then(renderConteudo);
+}
+
+/* abre direto o post pedido pela notificação (?post=…) e trata a volta do LinkedIn (?linkedin=…) */
+async function conteudoParametros(){
+  const q = new URLSearchParams(location.search), post = q.get("post"), li = q.get("linkedin");
+  if (!post && !li) return;
+  history.replaceState(null, "", location.pathname + location.hash);
+  if (li) { toast(li === "ok" ? "LinkedIn conectado. Agora aprovar um post já publica no seu perfil." : "O LinkedIn não concluiu a conexão (" + li + "). Confira o endereço de retorno no app e tente de novo."); ct.li = null; }
+  if (post && /^[0-9a-f-]{36}$/i.test(post)) { if (location.hash !== "#conteudo") location.hash = "#conteudo"; setTimeout(() => abrirPostPorId(post), 300); }
 }
 
 /* ---------- o que chega pelo "Compartilhar" do celular (WhatsApp, galeria, outros apps) ---------- */
@@ -350,6 +475,7 @@ async function compartilhadoLer(){
   } catch { return null; }
 }
 async function compartilhadoInicio(){
+  try { await conteudoParametros(); } catch {}
   const d = await compartilhadoLer(); if (!d || (!d.texto && !d.files.length)) return;
   abrirTrazer(d);
 }

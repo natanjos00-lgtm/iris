@@ -1,7 +1,7 @@
 "use strict";
 /* ÍRIS · Interface: central de aprovações e registro do que a ÍRIS fez. */
 
-const ORIGIN_LABEL = { conversa:"Conversa", esvaziar:"Esvaziar a mente", voz:"Voz" };
+const ORIGIN_LABEL = { conversa:"Conversa", esvaziar:"Esvaziar a mente", voz:"Voz", "agente:conteudo":"Agente de Conteúdo" };
 const STATUS_LABEL = { pendente:"Esperando você", aprovada:"Aprovada", recusada:"Recusada", executada:"Feita", falhou:"Não deu certo" };
 const ACTOR_LABEL = { ia:"ÍRIS", natalia:"Você", conector:"Conector", sistema:"Sistema" };
 const whenFmt = new Intl.DateTimeFormat("pt-BR",{ timeZone:TZ, day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
@@ -31,7 +31,9 @@ async function renderApprovals(){
         p.reason ? h("div",{class:"meta"}, p.reason) : null),
       h("div",{class:"row-end",style:"margin-top:0;flex-wrap:wrap"},
         h("button",{class:"btn ghost",type:"button",onclick:e => decideProposal(p, false, e.currentTarget)},"Recusar"),
-        h("button",{class:"btn olive",type:"button",onclick:e => decideProposal(p, true, e.currentTarget)},"Aprovar"))));
+        p.kind === "publicar_post" && p.payload && p.payload.post_id
+          ? h("a",{class:"btn olive",href:"?post=" + encodeURIComponent(p.payload.post_id) + "#conteudo",onclick:ev => { ev.preventDefault(); location.hash = "#conteudo"; setTimeout(() => abrirPostPorId(p.payload.post_id), 200); }},"Revisar e publicar")
+          : h("button",{class:"btn olive",type:"button",onclick:e => decideProposal(p, true, e.currentTarget)},"Aprovar"))));
     pend.append(ul); }
   grid.append(pend);
 

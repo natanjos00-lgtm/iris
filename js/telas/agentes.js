@@ -5,7 +5,7 @@
 let agentesDoc = null, agBusy = false;
 const AGENTES = [
   { id: "financas", nome: "Finanças", faz: "Confere gastos, limites, parcelas e metas duas vezes por dia e avisa quando algo novo pede atenção.", ativo: true },
-  { id: "conteudo", nome: "Conteúdo", faz: "Escreve seus posts para LinkedIn, Instagram e outras redes, prepara a imagem (sua foto, card ou imagem gerada por IA) e abre a rede pronta para você publicar.", ativo: true, link: "#conteudo", botao: "Criar um post" },
+  { id: "conteudo", nome: "Conteúdo", faz: "Toda terça às 8h escolhe uma ideia do seu Trello, escreve para LinkedIn e Instagram, monta a imagem e te pergunta se pode publicar. Também cria posts quando você pede.", ativo: true, link: "#conteudo", botao: "Criar um post" },
   { id: "triagem", nome: "Triagem do WhatsApp", faz: "Você compartilha uma mensagem ou print do WhatsApp com a ÍRIS; ela resume, sugere a tarefa e a data e guarda na Entrada. Nunca responde ninguém.", ativo: true, link: "#entrada", botao: "Abrir a Entrada", acao: "Trazer do WhatsApp" },
   { id: "projetos", nome: "Projetos", faz: "Vai acompanhar os projetos e apontar o que está parado.", ativo: false },
   { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
