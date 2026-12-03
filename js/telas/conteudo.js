@@ -47,7 +47,7 @@ async function conteudoSalvar(patch){
   } catch {}
 }
 
-function setTema(t){ ct.tema = t; const e = $("ctTema"); if (e) e.value = t; }
+function setTema(t){ ct.contexto = ""; ct.tema = t; const e = $("ctTema"); if (e) e.value = t; }
 
 /* ---------- ideias do Trello (o Trello só é lido; nada muda lá) ---------- */
 Object.assign(ct, { trello:null, ideias:[], ideiaId:null, ideiaBusca:"", trBusy:false });
@@ -70,9 +70,13 @@ async function trelloBuscar(){
   toast(r.ok ? `Pronto: ${r.total} ideia(s) lidas do Trello.` : "O Trello não respondeu: " + (r.erro || ""));
   await trelloCarregar();
 }
+/* "Criar post": a ideia do Trello vira o post inteiro de uma vez (textos + imagem); você só revisa */
 function usarIdeia(i){
   setTema(i.titulo + (i.descricao ? "\n\n" + i.descricao : "")); ct.ideiaId = i.id; ct.postId = null; ct.textos = {}; ct.titulo = ""; ct.promptIA = "";
-  renderConteudo(); conteudoDesenhar(); scrollTo({ top:0, behavior:"smooth" }); toast("Ideia na mesa. Ajuste se quiser e toque em Escrever.");
+  ct.contexto = [i.quadro && `quadro "${i.quadro}"`, i.lista && `lista "${i.lista}"`, (i.etiquetas || []).length && `etiquetas: ${i.etiquetas.join(", ")}`].filter(Boolean).join(", ");
+  const foto = /foto/i.test(i.lista || ""); ct.modo = foto ? "foto" : "card"; ct.fotos = [];
+  scrollTo({ top:0, behavior:"smooth" });
+  conteudoEscrever().then(ok => ok && toast(foto ? "Post pronto. Essa ideia é de 'Posts com fotos': escolha a sua foto em 3. A imagem." : "Post pronto: confira os textos e a imagem antes de publicar."));
 }
 async function arquivarIdeia(i){
   ct.ideias = ct.ideias.filter(x => x.id !== i.id); renderConteudo();
@@ -97,7 +101,7 @@ function trelloCard(){
     if (!vis.length) { lista.append(h("li",{class:"empty"}, ct.ideias.length ? "Nenhuma ideia com isso." : "Nenhuma ideia nova. Toque em Buscar agora.")); return; }
     for (const i of vis) lista.append(h("li",{class:"item ap"}, h("div",{style:"min-width:0"}, h("span",{class:"ttl",style:"text-decoration:none;color:var(--ink)"}, i.titulo),
       h("div",{class:"meta"}, [i.lista, (i.etiquetas || []).join(", "), i.descricao ? i.descricao.slice(0,90) + (i.descricao.length > 90 ? "…" : "") : ""].filter(Boolean).join(" · "))),
-      h("div",{class:"row-end",style:"margin-top:0"}, h("button",{class:"btn olive",type:"button",onclick:()=>usarIdeia(i)},"Usar"), h("button",{class:"btn ghost",type:"button","aria-label":"Arquivar ideia",onclick:()=>arquivarIdeia(i)},"Arquivar")))); };
+      h("div",{class:"row-end",style:"margin-top:0"}, h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:()=>usarIdeia(i)},"Criar post"), h("button",{class:"btn ghost",type:"button","aria-label":"Arquivar ideia",onclick:()=>arquivarIdeia(i)},"Arquivar")))); };
   desenharLista();
   c.append(h("div",{class:"ct-row",style:"align-items:center"}, busca, h("button",{class:"btn ghost",type:"button",disabled:ct.trBusy,onclick:trelloBuscar}, ct.trBusy ? "Buscando…" : "Buscar agora")),
     h("p",{class:"small muted",style:"margin:6px 0 0"}, `${ct.ideias.length} ideia(s) esperando`), lista);
@@ -160,14 +164,14 @@ async function abrirTrelloSetup(soListas){
 /* ---------- textos ---------- */
 async function conteudoEscrever(){
   const tema = ($("ctTema") || {}).value || ct.tema; ct.tema = tema.trim();
-  if (ct.tema.length < 4) { toast("Conte em uma ou duas frases sobre o que é o post."); return; }
-  if (!ct.redes.size) { toast("Escolha pelo menos uma rede."); return; }
-  if (!sample || !sample.json) { toast("A IA não está disponível agora."); return; }
-  ct.txtBusy = true; renderConteudo();
+  if (ct.tema.length < 4) { toast("Conte em uma ou duas frases sobre o que é o post."); return false; }
+  if (!ct.redes.size) { toast("Escolha pelo menos uma rede."); return false; }
+  if (!sample || !sample.json) { toast("A IA não está disponível agora."); return false; }
+  ct.txtBusy = true; renderConteudo(); let ok = false;
   const tom = (TONS.find(t => t[0] === ct.tom) || TONS[0])[1];
   try {
     const out = await sample.json(`Você é a ÍRIS, assistente de conteúdo de ${PERFIL.nome || "uma pessoa"}, ${PERFIL.descricao}. Escreva um post sobre a ideia abaixo, na voz dela (primeira pessoa), em português do Brasil, tom ${tom}.
-Ideia: """${ct.tema}"""
+Ideia: """${ct.tema}"""${ct.contexto ? `\nDe onde veio (organização dela no Trello, use como pista de pilar e formato): ${ct.contexto}. Se a lista indicar Reels, escreva a legenda e, no começo do texto do Instagram, um roteiro curto do vídeo (gancho, 3 a 5 falas, fechamento).` : ""}
 Regras gerais: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Nada de clichês de coach.
 Cada rede tem linguagem própria. Escreva um texto DIFERENTE para cada uma (não é o mesmo texto encurtado), seguindo:
 ${[...ct.redes].map(r => "- " + GUIA_REDE[r]).join("\n")}
@@ -176,9 +180,11 @@ Responda só com JSON: {"titulo": "frase curta e forte para escrever numa imagem
     for (const r of ct.redes) if (typeof tx[r] === "string") ct.textos[r] = tx[r].trim();
     if (out && out.titulo) ct.titulo = String(out.titulo).trim().slice(0,90);
     if (out && out.imagemPrompt) ct.promptIA = String(out.imagemPrompt).trim().slice(0,1200);
+    ok = Object.keys(ct.textos).length > 0;
     await conteudoSalvar({ status:"rascunho" });
   } catch { toast("Não consegui escrever agora. Tente de novo em instantes."); }
   ct.txtBusy = false; renderConteudo(); conteudoDesenhar();
+  return ok;
 }
 
 /* ---------- imagem ---------- */
