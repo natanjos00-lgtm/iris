@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2">
 <link rel="stylesheet" href="css/iris.css?v=62">
 <link rel="stylesheet" href="css/identidade.css?v=62">
-<link rel="stylesheet" href="css/hud.css?v=86">
+<link rel="stylesheet" href="css/hud.css?v=87">
 <link rel="stylesheet" href="css/moto.css?v=63">
 </head><body>
 <canvas id="bgfx" aria-hidden="true"></canvas>
@@ -52,6 +52,7 @@
     <symbol id="i-logo" viewBox="-60 -35 120 70"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--lg1)"/><stop offset="1" style="stop-color:var(--lg3)"/></linearGradient><radialGradient id="lgB"><stop offset="0" style="stop-color:var(--lg3);stop-opacity:.45"/><stop offset="1" style="stop-color:var(--lg3);stop-opacity:0"/></radialGradient></defs><circle r="33" fill="url(#lgB)"/><g fill="none" stroke="url(#lgA)" stroke-linecap="round" stroke-linejoin="round"><circle r="29" stroke-width="2.4"/><ellipse rx="29" ry="10" transform="rotate(-20)" stroke-width="1.4" opacity=".55"/><path d="M-20 -15L-3 -26 M-3 -26L15 -19 M15 -19L25 -3 M25 -3L19 15 M19 15L2 26 M2 26L-17 19 M-17 19L-27 2 M-27 2L-20 -15 M-20 -15L-7 -6 M-3 -26L-7 -6 M-7 -6L9 4 M15 -19L9 4 M9 4L19 15 M9 4L-2 12 M-2 12L2 26 M-2 12L-17 19 M-7 -6L-27 2 M25 -3L9 4" stroke-width="1.8"/></g><g fill="url(#lgA)"><circle cx="-20" cy="-15" r="2.8"/><circle cx="-3" cy="-26" r="2.8"/><circle cx="15" cy="-19" r="2.8"/><circle cx="25" cy="-3" r="2.8"/><circle cx="19" cy="15" r="2.8"/><circle cx="2" cy="26" r="2.8"/><circle cx="-17" cy="19" r="2.8"/><circle cx="-27" cy="2" r="2.8"/><circle cx="-7" cy="-6" r="3.6"/><circle cx="9" cy="4" r="3.6"/><circle cx="-2" cy="12" r="2.8"/></g></symbol>
     <symbol id="i-grad" viewBox="0 0 24 24"><path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.8V16c0 1.4 2.5 2.7 5.5 2.7s5.5-1.3 5.5-2.7v-4.2M21.5 9.5V15"/></symbol>
     <symbol id="i-bars" viewBox="0 0 24 24"><rect x="4" y="12" width="3.5" height="7.5" rx=".6"/><rect x="10.2" y="7.5" width="3.5" height="12" rx=".6"/><rect x="16.5" y="4" width="3.5" height="15.5" rx=".6"/></symbol>
+    <symbol id="i-agents" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M2.5 13v2M21.5 13v2"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H10l-4.5 3.5V17H5A1.5 1.5 0 0 1 3.5 15.5v-9A1.5 1.5 0 0 1 5 5z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
@@ -77,7 +78,7 @@
       <a href="#biblioteca" data-r="biblioteca" title="Biblioteca"><svg class="i"><use href="#i-book"/></svg>Biblioteca</a>
       <div class="sep" aria-hidden="true"></div>
       <a href="#iris" data-r="iris" title="Conversar com a ÍRIS"><svg class="i"><use href="#i-chat"/></svg>Conversar com a ÍRIS</a>
-      <a href="#agentes" data-r="agentes" title="Agentes"><svg class="i"><use href="#i-layers"/></svg><span class="nl">Agentes</span></a>
+      <a href="#agentes" data-r="agentes" title="Agentes"><svg class="i"><use href="#i-agents"/></svg><span class="nl">Agentes</span></a>
       <a href="#conteudo" data-r="conteudo" title="Conteúdo"><svg class="i"><use href="#i-spark"/></svg><span class="nl">Conteúdo</span></a>
       <a href="#memoria" data-r="memoria" title="Memória"><svg class="i"><use href="#i-bulb"/></svg><span class="nl">Memória</span></a>
       <a href="#aprovacoes" data-r="aprovacoes" title="Aprovações"><svg class="i"><use href="#i-check"/></svg><span class="nl">Aprovações</span><i class="ap-n" id="apN" hidden></i></a>
@@ -118,7 +119,7 @@
             <button class="orbmic" id="orbMic" type="button" aria-label="Falar com a ÍRIS"><svg class="i"><use href="#i-mic"/></svg></button>
             <span class="corename" id="coreName" aria-hidden="true">ÍRIS</span>
           </div>
-          <div class="nn-line" id="nnSel"><span class="nn-k">Área ativa</span><b class="nn-n" id="nnName">Pessoal</b><span class="nn-i" id="nnInfo" aria-live="polite"></span><a class="nn-go" id="nnGo" href="#pessoal">Abrir</a><button class="nn-go nn-enter" id="nnEnter" type="button" aria-label="Entrar na ÍRIS">Entrar</button></div>
+          <div class="nn-line" id="nnSel"><span class="nn-k">Área ativa</span><b class="nn-n" id="nnName">Pessoal</b><span class="nn-i" id="nnInfo" aria-live="polite"></span><a class="nn-go" id="nnGo" href="#pessoal">Abrir</a><button class="nn-go nn-enter" id="nnEnter" type="button" aria-label="Explorar a galáxia da ÍRIS">Explorar</button></div>
         </div>
         <div class="hero-copy">
           <h2>Como posso te ajudar hoje?</h2>
@@ -130,6 +131,7 @@
           <p class="ag-home" id="agHome" hidden></p>
           <section class="rd glass" id="resumoDia" hidden aria-label="Seu dia"></section>
           <div class="core-cap" id="coreCap" aria-live="polite">Toque no centro para ouvir a ÍRIS · arraste para girar · abra a pinça para entrar</div>
+          <script>try{if(matchMedia("(hover:hover) and (pointer:fine)").matches)document.getElementById("coreCap").textContent="Clique no centro para ouvir a ÍRIS · arraste para girar · Explorar para entrar na galáxia"}catch(e){}</script>
           <div class="hbtns" role="group" aria-label="Seu dia">
             <button class="hbtn" type="button" data-p="dkComp" aria-expanded="false" aria-controls="dkComp"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg><span>Agenda</span><i class="hb-n" id="hbAg"></i></button>
             <button class="hbtn" type="button" data-p="dkMetas" aria-expanded="false" aria-controls="dkMetas"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg><span>Metas</span><i class="hb-n" id="hbMt"></i></button>
@@ -302,7 +304,7 @@
 <script src="js/privacidade.js?v=62"></script>
 <script src="js/permissoes.js?v=65"></script>
 <script src="adapter.js?v=62"></script>
-<script src="js/base.js?v=62"></script>
+<script src="js/base.js?v=63"></script>
 <script src="js/dados.js?v=62"></script>
 <script src="js/integracoes/google.js?v=62"></script>
 <script src="js/integracoes/casa.js?v=62"></script>
@@ -323,7 +325,7 @@
 <script src="js/telas/esvaziar.js?v=62"></script>
 <script src="js/telas/painel.js?v=62"></script>
 <script src="js/telas/aprovacoes.js?v=80"></script>
-<script src="js/telas/agentes.js?v=6"></script>
+<script src="js/telas/agentes.js?v=7"></script>
 <script src="js/telas/conteudo.js?v=9"></script>
 <script src="js/telas/resumo.js?v=1"></script>
 <script src="js/telas/memoria.js?v=1"></script>

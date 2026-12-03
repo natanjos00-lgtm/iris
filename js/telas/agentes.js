@@ -9,7 +9,7 @@ const AGENTES = [
   { id: "rotina", nome: "Resumo do dia", faz: "Todo dia às 7h junta agenda, tarefas, WhatsApp, Finanças e posts num aviso só, e sugere o que remarcar e o que priorizar. Você aprova ou recusa com um toque.", ativo: true, link: "#inicio", botao: "Ver o meu dia", acaoFn: "resumoGerar", acao: "Gerar agora" },
   { id: "triagem", nome: "Triagem do WhatsApp", faz: "Você compartilha uma mensagem ou print do WhatsApp com a ÍRIS; ela resume, sugere a tarefa e a data e guarda na Entrada. Nunca responde ninguém.", ativo: true, link: "#entrada", botao: "Abrir a Entrada", acao: "Trazer do WhatsApp" },
   { id: "projetos", nome: "Projetos", faz: "Toda segunda às 8h30 olha seus projetos, encontra o que está sem próximo passo, parado ou com prazo chegando, e sugere um passo pequeno para cada. Você aprova ou recusa.", ativo: true, link: "#projetos", botao: "Ver os projetos", acaoFn: "projetosRevisar", acao: "Revisar agora" },
-  { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
+  { id: "agenda", nome: "Agenda e rotina", faz: "Vai achar conflitos de horário no Google Agenda e propor blocos de estudo e foco, sempre perguntando antes de marcar.", ativo: false },
   { id: "conhecimento", nome: "Memória", faz: "Guarda o que vocês combinam (preferências, decisões, projetos, aprendizados) com origem e data, e usa nas conversas. Você vê, corrige e apaga.", ativo: true, link: "#memoria", botao: "Abrir a Memória" }
 ];
 const agWhen = iso => { try { return new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
@@ -50,6 +50,8 @@ function renderAgentes(){
       card.append(h("div", { class: "ag-acts" }, h("button", { class: "btn olive", type: "button", disabled: agBusy || !window.irisSb, onclick: agentesRodar }, agBusy ? "Verificando…" : "Verificar agora"),
         h("a", { class: "btn ghost", href: "#financeiro" }, "Abrir Finanças")));
     }
+    const R = a.id === "rotina" ? (typeof resumoDoc !== "undefined" && resumoDoc && { rodouEm: resumoDoc.geradoEm }) : agentesDoc && agentesDoc[a.id];
+    if (!fin && a.ativo && R && R.rodouEm) card.append(h("p", { class: "small muted" }, "Última vez: " + agWhen(R.rodouEm) + (R.resumo ? " · " + R.resumo : "")));
     if (a.ativo && a.link) card.append(h("div", { class: "ag-acts" },
       a.acao ? h("button", { class: "btn olive", type: "button", onclick: () => (a.acaoFn ? window[a.acaoFn]() : abrirTrazer()) }, a.acao) : null,
       h("a", { class: "btn " + (a.acao ? "ghost" : "olive"), href: a.link }, a.botao)));
