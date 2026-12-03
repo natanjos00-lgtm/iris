@@ -5,7 +5,8 @@
 let agentesDoc = null, agBusy = false;
 const AGENTES = [
   { id: "financas", nome: "Finanças", faz: "Confere gastos, limites, parcelas e metas duas vezes por dia e avisa quando algo novo pede atenção.", ativo: true },
-  { id: "triagem", nome: "Triagem da Entrada", faz: "Vai ler Gmail, Agenda e Drive e transformar o que importa em tarefa.", ativo: false },
+  { id: "conteudo", nome: "Conteúdo", faz: "Escreve seus posts para LinkedIn, Instagram e outras redes, prepara a imagem (sua foto, card ou imagem gerada por IA) e abre a rede pronta para você publicar.", ativo: true, link: "#conteudo", botao: "Criar um post" },
+  { id: "triagem", nome: "Triagem do WhatsApp", faz: "Você compartilha uma mensagem ou print do WhatsApp com a ÍRIS; ela resume, sugere a tarefa e a data e guarda na Entrada. Nunca responde ninguém.", ativo: true, link: "#entrada", botao: "Abrir a Entrada", acao: "Trazer do WhatsApp" },
   { id: "projetos", nome: "Projetos", faz: "Vai acompanhar os projetos e apontar o que está parado.", ativo: false },
   { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
   { id: "conhecimento", nome: "Conhecimento", faz: "Vai guardar decisões e aprendizados com origem e data.", ativo: false }
@@ -30,8 +31,9 @@ function renderAgentes(){
     h("p", { class: "lede" }, "Cada agente faz sozinho o trabalho interno e mostra aqui o que fez. Nada sai da ÍRIS sem a sua aprovação."))));
   for (const a of AGENTES) {
     const card = h("section", { class: "card ag-card" + (a.ativo ? "" : " ag-off"), "aria-labelledby": "ag-" + a.id });
-    const st = a.ativo ? (F ? (AG_STATUS[F.status] || "Em dia") : "Ainda não rodou") : "Em breve";
-    card.append(h("div", { class: "ag-h" }, h("h2", { class: "t", id: "ag-" + a.id }, a.nome), h("span", { class: "ag-st ag-" + (a.ativo ? (F ? F.status : "nunca") : "breve") }, st)),
+    const fin = a.id === "financas";
+    const st = !a.ativo ? "Em breve" : !fin ? "Pronto" : (F ? (AG_STATUS[F.status] || "Em dia") : "Ainda não rodou");
+    card.append(h("div", { class: "ag-h" }, h("h2", { class: "t", id: "ag-" + a.id }, a.nome), h("span", { class: "ag-st ag-" + (!a.ativo ? "breve" : !fin ? "ok" : (F ? F.status : "nunca")) }, st)),
       h("p", { class: "small muted" }, a.faz));
     if (a.id === "financas") {
       if (F) {
@@ -47,6 +49,9 @@ function renderAgentes(){
       card.append(h("div", { class: "ag-acts" }, h("button", { class: "btn olive", type: "button", disabled: agBusy || !window.irisSb, onclick: agentesRodar }, agBusy ? "Verificando…" : "Verificar agora"),
         h("a", { class: "btn ghost", href: "#financeiro" }, "Abrir Finanças")));
     }
+    if (a.ativo && a.link) card.append(h("div", { class: "ag-acts" },
+      a.acao ? h("button", { class: "btn olive", type: "button", onclick: () => abrirTrazer() }, a.acao) : null,
+      h("a", { class: "btn " + (a.acao ? "ghost" : "olive"), href: a.link }, a.botao)));
     v.append(card);
   }
 }

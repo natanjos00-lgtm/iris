@@ -1,0 +1,20 @@
+// ÍRIS · configuração do Worker na Cloudflare (plano gratuito).
+// Os arquivos do app são assets estáticos; worker/index.js só atende /api/*.
+// .assetsignore impede que documentação, código do servidor e arquivos internos fiquem públicos.
+{
+  "name": "iris",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  },
+  "ai": { "binding": "AI" },
+  "vars": {
+    "SUPABASE_URL": "https://dzmkqbcyiplhmdpmchii.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_Wd-osT805AY2wr13NdEcpQ_MJQANBK-",
+    "OWNER_ID": "2f0faa11-6e1f-4d3a-b8ad-c7a00398ebd8"
+  },
+  "observability": { "enabled": false }
+}

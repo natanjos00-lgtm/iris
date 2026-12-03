@@ -30,4 +30,5 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
   if (!mcp && window.irisSb) { if (gLoad()) loadGmail(false); setTimeout(resumeGoogle, 600); }
   refreshApprovalsBadge(); refreshEntradaBadge(); setInterval(() => { if (!document.hidden) { refreshApprovalsBadge(); refreshEntradaBadge(); } }, 5*60*1000);
   hello(); renderView();
+  try { compartilhadoInicio(); } catch {}
 })();
