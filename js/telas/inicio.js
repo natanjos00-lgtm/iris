@@ -4,6 +4,7 @@
 /* ---------- INÍCIO ---------- */
 let calEvents = [], calState = "loading", calMsg = "";
 function renderHome(){
+  try { agentesHomeLine(); } catch {}
   const t = today();
   try { nnRefresh(); } catch {}
   renderDesk();
