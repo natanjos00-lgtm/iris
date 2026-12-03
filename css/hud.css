@@ -391,3 +391,4 @@ button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;t
 .pj-parado{box-shadow:inset 3px 0 0 var(--amber,#C27840)}
 .pj-alta{color:var(--olive);border-color:var(--olive)}
 .pj-outros{margin-top:12px}.pj-outros summary{cursor:pointer;color:var(--muted);font-size:14px}
+.rd-h .link ~ .link{margin-left:0}

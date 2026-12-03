@@ -73,7 +73,7 @@ const AREAS = {
     secs:[ {kind:"meta", label:"Metas em andamento", intro:"Divida em etapas para ver o progresso crescer.", dated:true, steps:true, ph:"Nova meta (ex.: reserva de emergência)"} ] }
 };
 AREAS.projetos = { label:"Projetos", icon:"i-layers", color:"#B38752", sub:"Iniciativas e ideias em etapas", intro:"Iniciativas maiores, divididas em etapas pequenas, e ideias que ainda estão amadurecendo.",
-  secs:[ {kind:"iniciativa", label:"Em andamento", intro:"Cada projeto é feito de etapas. Marque conforme avança.", dated:true, steps:true, ph:"Novo projeto (ex.: organizar o escritório)"},
+  secs:[ {kind:"iniciativa", label:"Etapas e tarefas", intro:"O que você vai fazer nos projetos. Os próximos passos que você aprova chegam aqui.", dated:true, steps:true, ph:"Nova etapa (ex.: ligar para o contador)"},
          {kind:"ideiaproj", label:"Ideias para depois", intro:"Guarde aqui o que ainda não precisa virar projeto.", ph:"Nova ideia de projeto"} ] };
 AREAS.biblioteca = { label:"Biblioteca", icon:"i-book", color:"#8F7B66", sub:"Leituras, materiais e referências", intro:"Livros, artigos, aulas e materiais para ler, ver ou consultar com calma.",
   secs:[ {kind:"leitura", label:"Para ler", intro:"Livros e artigos na fila.", ph:"Novo livro ou artigo"},
