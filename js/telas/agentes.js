@@ -6,6 +6,7 @@ let agentesDoc = null, agBusy = false;
 const AGENTES = [
   { id: "financas", nome: "Finanças", faz: "Confere gastos, limites, parcelas e metas duas vezes por dia e avisa quando algo novo pede atenção.", ativo: true },
   { id: "conteudo", nome: "Conteúdo", faz: "Toda terça às 8h escolhe uma ideia do seu Trello, escreve para LinkedIn e Instagram, monta a imagem e te pergunta se pode publicar. Também cria posts quando você pede.", ativo: true, link: "#conteudo", botao: "Criar um post" },
+  { id: "rotina", nome: "Resumo do dia", faz: "Todo dia às 7h junta agenda, tarefas, WhatsApp, Finanças e posts num aviso só, e sugere o que remarcar e o que priorizar. Você aprova ou recusa com um toque.", ativo: true, link: "#inicio", botao: "Ver o meu dia", acaoFn: "resumoGerar", acao: "Gerar agora" },
   { id: "triagem", nome: "Triagem do WhatsApp", faz: "Você compartilha uma mensagem ou print do WhatsApp com a ÍRIS; ela resume, sugere a tarefa e a data e guarda na Entrada. Nunca responde ninguém.", ativo: true, link: "#entrada", botao: "Abrir a Entrada", acao: "Trazer do WhatsApp" },
   { id: "projetos", nome: "Projetos", faz: "Vai acompanhar os projetos e apontar o que está parado.", ativo: false },
   { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
@@ -50,7 +51,7 @@ function renderAgentes(){
         h("a", { class: "btn ghost", href: "#financeiro" }, "Abrir Finanças")));
     }
     if (a.ativo && a.link) card.append(h("div", { class: "ag-acts" },
-      a.acao ? h("button", { class: "btn olive", type: "button", onclick: () => abrirTrazer() }, a.acao) : null,
+      a.acao ? h("button", { class: "btn olive", type: "button", onclick: () => (a.acaoFn ? window[a.acaoFn]() : abrirTrazer()) }, a.acao) : null,
       h("a", { class: "btn " + (a.acao ? "ghost" : "olive"), href: a.link }, a.botao)));
     v.append(card);
   }

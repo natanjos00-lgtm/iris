@@ -11,7 +11,7 @@
   const POLICY = {
     buscar_emails: "fonte", consultar_agenda: "fonte", consultar_casa: "fonte",
     resumo_financeiro: "livre", iniciar_temporizador: "livre",
-    adicionar_item: "interna", concluir_item: "interna", definir_foco: "interna", adicionar_etapas: "interna", registrar_lancamento: "interna",
+    adicionar_item: "interna", concluir_item: "interna", remarcar_item: "interna", definir_foco: "interna", adicionar_etapas: "interna", registrar_lancamento: "interna",
     criar_evento: "externa"
   };
   const RISK = { interna: "baixo", externa: "medio", nova: "alto" };
@@ -24,6 +24,7 @@
     switch (name) {
       case "adicionar_item": return `Adicionar "${short(a.titulo, 80)}"${a.data ? " para " + a.data : ""}`;
       case "concluir_item": return `Concluir "${short(itemTitle(a.id), 80)}"`;
+      case "remarcar_item": return `Remarcar "${short(a.titulo || itemTitle(a.id), 80)}" para ${a.data}`;
       case "definir_foco": return `Trocar o foco de hoje (${(a.ids || []).length} itens)`;
       case "adicionar_etapas": return `Acrescentar ${(a.etapas || []).length} etapas em "${short(itemTitle(a.id), 60)}"`;
       case "registrar_lancamento": return `Registrar ${a.tipo === "entrada" ? "entrada" : "gasto"} de ${a.valor}: ${short(a.descricao, 60)}`;

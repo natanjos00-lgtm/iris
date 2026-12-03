@@ -48,6 +48,9 @@ const TOOLS = [
       const id = await addItem({ kind, area:KIND_AREA[kind], title:String(i.titulo), date }); if (!id) throw new Error("não salvou"); return { id }; } },
   { name:"concluir_item", description:"Marca um item pendente como concluído pelo id.", inputSchema:{ type:"object", properties:{ id:{type:"string"} }, required:["id"] },
     async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado"); await updateItem(it.id, { done:true, doneAt:new Date().toISOString(), focus:false }); return { ok:true }; } },
+  { name:"remarcar_item", description:"Muda a data de um item pendente (id) para outra data AAAA-MM-DD.", inputSchema:{ type:"object", properties:{ id:{type:"string"}, data:{type:"string"} }, required:["id","data"] },
+    async execute(i){ const it = items.find(x => x.id === String(i.id)); if (!it) throw new Error("item não encontrado (talvez já concluído)");
+      const d = String(i.data).slice(0,10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("data inválida"); await updateItem(it.id, { date:d }); return { ok:true, data:d }; } },
   { name:"definir_foco", description:"Define o foco de hoje: até 3 ids de itens pendentes. Substitui o foco atual.", inputSchema:{ type:"object", properties:{ ids:{type:"array", items:{type:"string"}} }, required:["ids"] },
     async execute(i){ const ids = (Array.isArray(i.ids) ? i.ids : []).map(String).slice(0,3);
       for (const it of items.filter(x => x.focus && !ids.includes(x.id))) await updateItem(it.id, { focus:false });

@@ -68,3 +68,9 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - `fin/voz` guarda `{guia, proibidos, exemplos, aprendizados[]}`. O guia foi montado a partir dos posts que ela mesma publicou no LinkedIn (com a autorização dela); os textos do Trello foram descartados porque não são dela.
 - Tudo o que escreve post usa esse guia: a tela Conteúdo (`vozPrompt()`) e o agente do post da semana (`voz()`).
 - Ela pode editar o guia no card "Minha voz". O campo "Não ficou com a sua cara?" registra a correção em `aprendizados` e reescreve o post na hora.
+
+## Resumo do dia (ativo desde 03/12/2026)
+- Função `resumo`, agendada para as 07:00 (`iris-resumo-do-dia`). Substituiu o aviso antigo das 07:30 (`notify` no modo digest), e as faturas e contas fixas que ele avisava continuam no resumo.
+- Junta numa notificação: agenda (ICS), itens de hoje, atrasados e de amanhã, WhatsApp na Entrada, post da semana pendente, alerta importante das Finanças, contas que vencem e vencimento do LinkedIn. O documento fica em `fin/resumo` e aparece no Início, no card "Seu dia".
+- Iniciativa: cria até 3 sugestões em `proposals` (`origin = 'agente:resumo'`): `remarcar_item` para itens atrasados e `definir_foco` quando ela não escolheu prioridades. Ela aprova ou recusa no próprio Início ("Pode"/"Não") ou em Aprovações. Sugestões do dia anterior sem resposta expiram (vão para recusada com `expirou`), e o que já está esperando não é sugerido de novo.
+- Ferramenta nova no app: `remarcar_item` (interna).
