@@ -7,10 +7,11 @@
 // "Aprovar e publicar". Custo adicional: R$ 0,00.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -67,6 +68,32 @@ async function publicar(uid: string, texto: string, imagemB64: string | null, al
   return { urn, url: urn ? `https://www.linkedin.com/feed/update/${urn}/` : "https://www.linkedin.com/feed/" };
 }
 
+// aviso no celular quando a autorização do LinkedIn estiver para vencer (uma vez por autorização)
+async function avisarVencimento() {
+  const { data: rows } = await svc.from("conector_segredos").select("*").eq("servico", "linkedin");
+  const { data: cfgRows } = await svc.from("push_cfg").select("key,value");
+  const C: Record<string, string> = {}; for (const r of cfgRows ?? []) C[r.key] = r.value;
+  const res: any[] = [];
+  for (const row of rows ?? []) {
+    const d = row.dados ?? {}; if (!d.token || !d.expira) continue;
+    const dias = Math.floor((Date.parse(d.expira) - Date.now()) / 864e5);
+    if (dias > 7 || row.config?.avisado === d.expira) { res.push({ dias, aviso: false }); continue; }
+    let ok = 0;
+    if (C.vapid_private) {
+      const { data: subs } = await svc.from("push_subs").select("*").eq("user_id", row.user_id);
+      const body = dias <= 0 ? "A autorização do LinkedIn venceu. Toque para reconectar (dois cliques)." : `A autorização do LinkedIn vence em ${dias} dia(s). Toque para reconectar e não parar os posts.`;
+      for (const s of subs ?? []) {
+        try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: "ÍRIS · LinkedIn", body, url: "./#conteudo", tag: "linkedin-vence" }),
+          { TTL: 86400, vapidDetails: { subject: C.vapid_subject, publicKey: C.vapid_public, privateKey: C.vapid_private } }); ok++; }
+        catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await svc.from("push_subs").delete().eq("id", s.id); }
+      }
+    }
+    await svc.from("conector_segredos").update({ config: { ...(row.config ?? {}), avisado: d.expira } }).eq("user_id", row.user_id).eq("servico", "linkedin");
+    res.push({ dias, aviso: true, enviados: ok });
+  }
+  return res;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = new URL(req.url);
@@ -93,6 +120,12 @@ Deno.serve(async (req: Request) => {
     return volta("ok");
   }
   if (req.method !== "POST") return json({ error: "method" }, 405);
+  const cronH = req.headers.get("x-cron-secret");
+  if (cronH) {
+    const { data: c } = await svc.from("push_cfg").select("value").eq("key", "cron_secret").maybeSingle();
+    if (!c || cronH !== c.value) return json({ error: "forbidden" }, 403);
+    return json({ ok: true, res: await avisarVencimento() });
+  }
 
   const sb = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data: u } = await sb.auth.getUser();
