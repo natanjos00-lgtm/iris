@@ -2,7 +2,7 @@
 //
 // O que faz: roda em segundo plano (pg_cron) ou quando a usuária pede ("Rodar agora" no app).
 // Lê o planejamento (fin/cfg) e os lançamentos (fintx), calcula com o MESMO código do app (js/dados.js,
-// copiado para dados_src.ts por scripts/agentes-sync.mjs) e guarda um relatório em fin/agentes.
+// baixado da versão publicada da ÍRIS a cada execução) e guarda um relatório em fin/agentes.
 // Só avisa no celular quando surge um alerta NOVO de gravidade alta.
 //
 // Constituição: trabalho interno, sem ação externa. Não altera lançamentos, não envia mensagens a terceiros,
@@ -10,7 +10,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import DADOS_SRC from "./dados_src.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +23,16 @@ const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => { try { retur
 const svc = createClient(URL_, svcKey);
 const VERSAO = "financas-1";
 const HIST = 20;
+const APP = (Deno.env.get("IRIS_APP_URL") ?? "https://iris.natanjos00.workers.dev").replace(/\/$/, "");
+
+// o código financeiro vem do próprio app publicado: o agente nunca calcula diferente da tela
+async function fonteFinanceira() {
+  const r = await fetch(`${APP}/js/dados.js?agente=${Date.now()}`, { headers: { "Cache-Control": "no-cache" } });
+  if (!r.ok) throw new Error("não consegui ler o app publicado (HTTP " + r.status + ")");
+  const t = await r.text();
+  if (!t.includes("function finSummary") || !t.includes("function finAlerts")) throw new Error("o arquivo do app não tem as contas esperadas");
+  return t;
+}
 
 // mesmo mapeamento linha -> documento do adapter.js
 const FINTX: Record<string, string> = { id: "id", type: "type", amount: "amount", desc: "descr", cat: "cat", method: "method", card: "card", date: "date", month: "month", fixedId: "fixed_id", inst: "inst", createdAt: "created_at" };
@@ -34,7 +43,7 @@ function rowToDoc(row: any) {
 }
 
 // carrega o código financeiro do app num escopo isolado, com o "hoje" no fuso de Salvador
-function motorFinanceiro() {
+function motorFinanceiro(DADOS_SRC: string) {
   const pre = `const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bahia"}).format(new Date());
     const store={get:(k,d)=>d,set(){}}; const KIND_AREA={}; const toast=()=>{}; const current="";`;
   const fn = new Function(pre + DADOS_SRC + `\nreturn { carregar(c,t){ fincfg=Object.assign({ income:0, savingsPct:10, reserve:0, reserveGoalMonths:6, budgets:{}, cards:[], fixed:[] }, c||{}); fintx=t||[]; }, finSummary, finAlerts, health, curYM, brl };`);
@@ -51,7 +60,7 @@ async function agenteFinancas(uid: string) {
     svc.from("fin").select("data").eq("user_id", uid).eq("key", "agentes").maybeSingle(),
   ]);
   if (e1 || e2) throw new Error("leitura: " + (e1?.message ?? e2?.message));
-  const M = motorFinanceiro();
+  const M = motorFinanceiro(await fonteFinanceira());
   M.carregar(cfgRow?.data ?? {}, (rows ?? []).map(rowToDoc));
   const s = M.finSummary(), alerts: { k: string; t: string }[] = M.finAlerts();
   const prev = prevRow?.data ?? {}, prevF = prev.financas ?? {};
@@ -120,7 +129,8 @@ Deno.serve(async (req: Request) => {
     if (!c || cronH !== c.value) return json({ error: "forbidden" }, 403);
     const { data: us } = await svc.from("fin").select("user_id").eq("key", "cfg");
     const ids = [...new Set((us ?? []).map((u) => u.user_id))];
-    const res = []; for (const uid of ids) res.push(await rodar(uid, true));
+    const body = await req.json().catch(() => ({}));
+    const res = []; for (const uid of ids) res.push(await rodar(uid, body?.silencioso !== true));
     return json({ ok: true, res });
   }
   // "Rodar agora" no app: só a conta permitida, só para ela mesma, sem aviso no celular (ela já está vendo)

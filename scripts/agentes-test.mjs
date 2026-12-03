@@ -1,10 +1,7 @@
 // Teste do agente de Finanças com dados sintéticos (sem banco, sem rede).  npm run agentes:test
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-const mod = await readFile(new URL("../supabase/functions/agentes/dados_src.ts", import.meta.url), "utf8");
-const src = JSON.parse(mod.slice(mod.indexOf("export default ") + 15, mod.lastIndexOf(";")));
-const live = await readFile(new URL("../js/dados.js", import.meta.url), "utf8");
-assert.equal(src, live, "dados_src.ts está desatualizado: rode npm run agentes:sync");
+const src = await readFile(new URL("../js/dados.js", import.meta.url), "utf8");
 const pre = `const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bahia"}).format(new Date()); const store={get:(k,d)=>d,set(){}}; const KIND_AREA={}; const toast=()=>{}; const current="";`;
 const M = new Function(pre + src + `\nreturn { carregar(c,t){ fincfg=Object.assign({ income:0, savingsPct:10, reserve:0, reserveGoalMonths:6, budgets:{}, cards:[], fixed:[] }, c||{}); fintx=t||[]; }, finSummary, finAlerts };`)();
 const m = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date()).slice(0, 7);

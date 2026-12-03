@@ -7,7 +7,7 @@ select cron.schedule(
   $$ select net.http_post(
        url := 'https://dzmkqbcyiplhmdpmchii.supabase.co/functions/v1/agentes',
        headers := jsonb_build_object('Content-Type','application/json','x-cron-secret',(select value from public.push_cfg where key = 'cron_secret')),
-       body := '{}'::jsonb
+       body := '{}'::jsonb, timeout_milliseconds := 30000
      ) $$
 );
 -- Para desligar:  select cron.unschedule('iris-agente-financas');

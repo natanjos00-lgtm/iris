@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "agentes:sync": "node scripts/agentes-sync.mjs",
     "agentes:test": "node scripts/agentes-test.mjs"
   }
 }
