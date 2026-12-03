@@ -10,7 +10,7 @@ const AGENTES = [
   { id: "triagem", nome: "Triagem do WhatsApp", faz: "Você compartilha uma mensagem ou print do WhatsApp com a ÍRIS; ela resume, sugere a tarefa e a data e guarda na Entrada. Nunca responde ninguém.", ativo: true, link: "#entrada", botao: "Abrir a Entrada", acao: "Trazer do WhatsApp" },
   { id: "projetos", nome: "Projetos", faz: "Vai acompanhar os projetos e apontar o que está parado.", ativo: false },
   { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
-  { id: "conhecimento", nome: "Conhecimento", faz: "Vai guardar decisões e aprendizados com origem e data.", ativo: false }
+  { id: "conhecimento", nome: "Memória", faz: "Guarda o que vocês combinam (preferências, decisões, projetos, aprendizados) com origem e data, e usa nas conversas. Você vê, corrige e apaga.", ativo: true, link: "#memoria", botao: "Abrir a Memória" }
 ];
 const agWhen = iso => { try { return new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
 const AG_STATUS = { ok: "Em dia", aguardando: "Esperando dados", erro: "Não conseguiu rodar" };

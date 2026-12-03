@@ -369,3 +369,15 @@ button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;t
 .rd-sug li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
 .rd-b{display:flex;gap:6px;flex-shrink:0}.rd-b .btn{padding:6px 14px}
 @media (max-width:560px){.rd-sug li{flex-direction:column;align-items:stretch}.rd-b{justify-content:flex-end}}
+
+/* ---------- Memória ---------- */
+.mem-bar{margin-bottom:16px}.mem-bar input[type=search]{flex:1;min-width:180px;background:var(--tile);border:1px solid var(--glass-b);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit}
+.mem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
+.mem-card h3{font-size:16px;font-weight:500;margin:6px 0 4px;line-height:1.35}.mem-card p{margin:0 0 6px;font-size:14px;line-height:1.5;color:var(--ink-2,var(--ink));white-space:pre-wrap}
+.mem-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mem-tipo{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--olive)}
+.mem-tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
+.mem-meta{font-size:12px;color:var(--muted)}
+.mem-essencial{box-shadow:inset 3px 0 0 var(--olive)}.mem-alta{box-shadow:inset 2px 0 0 color-mix(in oklab,var(--olive) 60%,transparent)}
+.ct-voz select{width:100%;box-sizing:border-box;background:var(--tile);border:1px solid var(--glass-b);color:var(--ink);border-radius:10px;padding:9px 10px;font:inherit;margin-top:4px}
+.ct-voz input[type=text]{width:100%;box-sizing:border-box;background:var(--tile);border:1px solid var(--glass-b);color:var(--ink);border-radius:10px;padding:9px 10px;font:inherit;margin-top:4px}
