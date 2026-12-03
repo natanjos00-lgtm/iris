@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest?v=3">
-<script>(function(){try{var m=localStorage.getItem("iris.theme")||"auto";var d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-theme-mode",m);if(localStorage.getItem("iris.side2")!=="open")document.documentElement.classList.add("side-min");var tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=d?"#07050B":"#F7F3F7";}catch(e){document.documentElement.setAttribute("data-theme","light")}})();</script>
+<script>(function(){try{var m=localStorage.getItem("iris.theme")||"auto";var d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");document.documentElement.setAttribute("data-visual",d?"escuro":"editorial");document.documentElement.setAttribute("data-theme-mode",m);if(localStorage.getItem("iris.side2")!=="open")document.documentElement.classList.add("side-min");var tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=d?"#0E0E11":"#F6F3EE";}catch(e){document.documentElement.setAttribute("data-theme","light")}})();</script>
 <meta name="theme-color" content="#07050B">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="css/identidade.css?v=62">
 <link rel="stylesheet" href="css/hud.css?v=87">
 <link rel="stylesheet" href="css/moto.css?v=63">
+<link rel="stylesheet" href="css/visual.css?v=3">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
 </head><body>
 <canvas id="bgfx" aria-hidden="true"></canvas>
 <title>ÍRIS</title>
@@ -331,7 +333,7 @@
 <script src="js/telas/memoria.js?v=1"></script>
 <script src="js/telas/projetos.js?v=1"></script>
 <script src="js/telas/entrada.js?v=78"></script>
-<script src="js/telas/navegacao.js?v=79"></script>
+<script src="js/telas/navegacao.js?v=80"></script>
 <script src="js/iniciar.js?v=80"></script>
 
 </body></html>

@@ -27,7 +27,7 @@ const THEME_KEY = "iris.theme";
 function themeMode(){ try { return localStorage.getItem(THEME_KEY) || "auto"; } catch { return "auto"; } }
 function themeApply(){
   const m = themeMode(); const dark = m === "dark" || (m === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
-  const r = document.documentElement; r.setAttribute("data-theme", dark ? "dark" : "light"); r.setAttribute("data-theme-mode", m);
+  const r = document.documentElement; r.setAttribute("data-theme", dark ? "dark" : "light"); r.setAttribute("data-visual", dark ? "escuro" : "editorial"); r.setAttribute("data-theme-mode", m);
   // no claro a esfera é desenhada e depois invertida: este tom vira ameixa depois da inversão
   try { const g = dark ? [255,236,210] : [255,236,210]; NN_GOLD[0] = g[0]; NN_GOLD[1] = g[1]; NN_GOLD[2] = g[2]; } catch {}
   const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = dark ? "#07050B" : "#F7F3F7";
