@@ -31,4 +31,5 @@ setInterval(() => { if (current === "inicio") renderHome(); }, 60000);
   refreshApprovalsBadge(); refreshEntradaBadge(); setInterval(() => { if (!document.hidden) { refreshApprovalsBadge(); refreshEntradaBadge(); } }, 5*60*1000);
   hello(); renderView();
   try { compartilhadoInicio(); } catch {}
+  try { memoriaCarregar(); } catch {}
 })();

@@ -74,3 +74,10 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - Junta numa notificação: agenda (ICS), itens de hoje, atrasados e de amanhã, WhatsApp na Entrada, post da semana pendente, alerta importante das Finanças, contas que vencem e vencimento do LinkedIn. O documento fica em `fin/resumo` e aparece no Início, no card "Seu dia".
 - Iniciativa: cria até 3 sugestões em `proposals` (`origin = 'agente:resumo'`): `remarcar_item` para itens atrasados e `definir_foco` quando ela não escolheu prioridades. Ela aprova ou recusa no próprio Início ("Pode"/"Não") ou em Aprovações. Sugestões do dia anterior sem resposta expiram (vão para recusada com `expirou`), e o que já está esperando não é sugerido de novo.
 - Ferramenta nova no app: `remarcar_item` (interna).
+
+## Memória (ativa desde 03/12/2026)
+- Tabela `memorias`, com tipo, título, conteúdo, área, fonte, importância, privacidade, confiabilidade e estado. Toda edição ou exclusão guarda a versão anterior em `memorias_versoes`.
+- Tela `#memoria`: busca, filtro por tipo, criar, editar, arquivar, apagar e exportar em JSON.
+- Chat e voz (`persona()`): entram as memórias essenciais e altas, mais as que têm a ver com as últimas mensagens dela. As sensíveis só entram quando o assunto aparece.
+- Ferramenta `guardar_memoria` (interna): a ÍRIS anota preferências e decisões duradouras durante a conversa, avisa com "Anotei na memória" e oferece Desfazer.
+- Memórias iniciais (14): perfil (do LinkedIn e do Prompt Mestre), princípios da Constituição, preferências de texto, decisões desta semana, os 6 projetos do Notion e a moto, com a origem de cada uma.

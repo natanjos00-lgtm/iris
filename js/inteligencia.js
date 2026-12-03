@@ -15,8 +15,10 @@ Resumo das listas dela: ${JSON.stringify(snapshotForAI()).slice(0, 6000)}
 Finanças (mês atual): ${(() => { try { const c = finCalc(curYM()); return `renda ${brl(c.renda)}, gasto ${brl(c.spent)}, previsto ${brl(c.forecast)}, livre ${brl(c.free)}`; } catch { return "{}"; } })()}
 Metas com dinheiro separado: ${(() => { try { return goalsBrief(); } catch { return "nenhuma"; } })()}. Quando houver meta, ajude a protegê-la: no resumo do dia ou quando o assunto for dinheiro, sugira um corte concreto e pequeno para hoje, a partir das categorias acima do limite (resumo_financeiro traz acimaDoLimite), sem sermão.
 Casa e enxoval (app House to Home, só leitura): ${casaBrief()}
-Agenda dos próximos dias: ${JSON.stringify(calEvents.slice(0,20).map(e => ({ t:e.title, dia:e.day, hora:e.time||"dia todo" })))}`;
+Agenda dos próximos dias: ${JSON.stringify(calEvents.slice(0,20).map(e => ({ t:e.title, dia:e.day, hora:e.time||"dia todo" })))}
+Memória: quando ela contar ou combinar algo duradouro (preferência, decisão, fato da vida dela, projeto, pessoa importante), use guardar_memoria e mencione em poucas palavras que anotou. Não anote o que é passageiro.${(() => { try { return memoriaPrompt(memTexto); } catch { return ""; } })()}`;
 }
+let memTexto = "";
 function snapshotForAI(){
   return {
     pendentes: pending().slice(0,40).map(it => ({ id:it.id, area:it.area, tipo:it.kind, titulo:it.title, data:it.date||undefined, foco:it.focus||undefined, etapas: (it.steps||[]).length ? `${it.steps.filter(s=>s.done).length}/${it.steps.length}` : undefined })),
@@ -138,6 +140,7 @@ async function send(text, o = {}){
   addMsg("me", text);
   if (!sample) { const m = "A conversa não está disponível agora. Tente de novo em instantes."; addMsg("sys", m); o.onFail && o.onFail(m); return; }
   chatMsgs.push({ k:"me", t:text.slice(0, 3000) }); chatSave();
+  memTexto = chatMsgs.slice(-4).filter(m => m.k === "me").map(m => m.t).join(" ");
   const talk = voiceOn || !!o.voice;
   const out = addMsg("ai", "…"); setBusy(true); ctl = new AbortController();
   const opts = { signal: ctl.signal, onText: ({ text }) => { out.textContent = text; log.scrollTop = log.scrollHeight; o.onText && o.onText(text); } };
