@@ -43,7 +43,118 @@ async function conteudoSalvar(patch){
   try {
     if (ct.postId) { await irisSb.from("posts").update(row).eq("id", ct.postId); }
     else { const { data } = await irisSb.from("posts").insert(row).select("id").single(); if (data) ct.postId = data.id; }
+    if (ct.ideiaId) { const id = ct.ideiaId; ct.ideiaId = null; await irisSb.from("ideias").update({ status:"usada", updated_at:new Date().toISOString() }).eq("id", id); ct.ideias = ct.ideias.filter(x => x.id !== id); }
   } catch {}
+}
+
+function setTema(t){ ct.tema = t; const e = $("ctTema"); if (e) e.value = t; }
+
+/* ---------- ideias do Trello (o Trello só é lido; nada muda lá) ---------- */
+Object.assign(ct, { trello:null, ideias:[], ideiaId:null, ideiaBusca:"", trBusy:false });
+async function trelloCall(acao, extra){
+  const { data, error } = await irisSb.functions.invoke("trello", { body:Object.assign({ acao }, extra || {}) });
+  if (error) { let d = ""; try { d = (await error.context.json()).erro || ""; } catch {} return { ok:false, erro:d || "não consegui falar com o servidor" }; }
+  return data || { ok:false, erro:"sem resposta" };
+}
+async function trelloCarregar(){
+  if (!window.irisSb) return;
+  const [st, r] = await Promise.all([trelloCall("estado"), irisSb.from("ideias").select("*").eq("status","nova").order("atualizada_em",{ ascending:false, nullsFirst:false }).limit(200)]);
+  ct.trello = st && st.ok ? st : { ok:false, erro:(st && st.erro) || "falhou" };
+  ct.ideias = r && !r.error ? r.data || [] : [];
+  if (current === "conteudo") renderConteudo();
+}
+async function trelloBuscar(){
+  ct.trBusy = true; renderConteudo();
+  const r = await trelloCall("sincronizar");
+  ct.trBusy = false;
+  toast(r.ok ? `Pronto: ${r.total} ideia(s) lidas do Trello.` : "O Trello não respondeu: " + (r.erro || ""));
+  await trelloCarregar();
+}
+function usarIdeia(i){
+  setTema(i.titulo + (i.descricao ? "\n\n" + i.descricao : "")); ct.ideiaId = i.id; ct.postId = null; ct.textos = {}; ct.titulo = ""; ct.promptIA = "";
+  renderConteudo(); conteudoDesenhar(); scrollTo({ top:0, behavior:"smooth" }); toast("Ideia na mesa. Ajuste se quiser e toque em Escrever.");
+}
+async function arquivarIdeia(i){
+  ct.ideias = ct.ideias.filter(x => x.id !== i.id); renderConteudo();
+  await irisSb.from("ideias").update({ status:"arquivada", updated_at:new Date().toISOString() }).eq("id", i.id);
+  toast("Ideia arquivada na ÍRIS (no Trello nada muda).", async () => { await irisSb.from("ideias").update({ status:"nova" }).eq("id", i.id); trelloCarregar(); });
+}
+function trelloCard(){
+  const c = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"Ideias do Trello"),
+    ct.trello && ct.trello.conectado ? h("button",{class:"link",type:"button",onclick:()=>abrirTrelloSetup(true)},"Listas") : null));
+  const T = ct.trello;
+  if (!T) { c.append(h("p",{class:"small muted"},"Carregando…")); return c; }
+  if (!T.ok) { c.append(h("p",{class:"small"},"Não consegui ver o Trello agora: " + (T.erro || "")), h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:trelloCarregar},"Tentar de novo"))); return c; }
+  if (!T.conectado) { c.append(h("p",{class:"small muted"},"Conecte o Trello e a ÍRIS traz as ideias das listas que você escolher, duas vezes por dia. Ela só lê: não cria, não move e não apaga nada lá."),
+    h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",onclick:()=>abrirTrelloSetup(false)},"Conectar o Trello"))); return c; }
+  if (!T.listas.length) { c.append(h("p",{class:"small"},"Conectado como " + (T.usuario || "você") + ". Falta escolher de quais listas vêm as ideias."), h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",onclick:()=>abrirTrelloSetup(true)},"Escolher listas"))); return c; }
+  c.append(h("p",{class:"small muted"}, "Lendo " + T.listas.map(l => l.nome + (l.quadro ? " (" + l.quadro + ")" : "")).join(", ") + (T.ultima_sync ? " · última busca " + agWhen(T.ultima_sync) : "")));
+  if (T.ultimo_erro) c.append(h("p",{class:"small ag-err"},"Última busca falhou: " + T.ultimo_erro));
+  const busca = h("input",{type:"text",placeholder:"Procurar nas ideias",value:ct.ideiaBusca,oninput:e=>{ ct.ideiaBusca = e.target.value; desenharLista(); }});
+  const lista = h("ul",{class:"items ct-ideias"});
+  const desenharLista = () => { lista.textContent = ""; const q = ct.ideiaBusca.trim().toLowerCase();
+    const vis = ct.ideias.filter(i => !q || (i.titulo + " " + i.descricao + " " + i.lista + " " + (i.etiquetas || []).join(" ")).toLowerCase().includes(q)).slice(0, 40);
+    if (!vis.length) { lista.append(h("li",{class:"empty"}, ct.ideias.length ? "Nenhuma ideia com isso." : "Nenhuma ideia nova. Toque em Buscar agora.")); return; }
+    for (const i of vis) lista.append(h("li",{class:"item ap"}, h("div",{style:"min-width:0"}, h("span",{class:"ttl",style:"text-decoration:none;color:var(--ink)"}, i.titulo),
+      h("div",{class:"meta"}, [i.lista, (i.etiquetas || []).join(", "), i.descricao ? i.descricao.slice(0,90) + (i.descricao.length > 90 ? "…" : "") : ""].filter(Boolean).join(" · "))),
+      h("div",{class:"row-end",style:"margin-top:0"}, h("button",{class:"btn olive",type:"button",onclick:()=>usarIdeia(i)},"Usar"), h("button",{class:"btn ghost",type:"button","aria-label":"Arquivar ideia",onclick:()=>arquivarIdeia(i)},"Arquivar")))); };
+  desenharLista();
+  c.append(h("div",{class:"ct-row",style:"align-items:center"}, busca, h("button",{class:"btn ghost",type:"button",disabled:ct.trBusy,onclick:trelloBuscar}, ct.trBusy ? "Buscando…" : "Buscar agora")),
+    h("p",{class:"small muted",style:"margin:6px 0 0"}, `${ct.ideias.length} ideia(s) esperando`), lista);
+  return c;
+}
+
+/* conectar o Trello: chave (Power-Up) -> autorização só de leitura -> token -> escolher listas */
+async function abrirTrelloSetup(soListas){
+  const slot = $("dlgSlot"); slot.textContent = ""; const close = () => { slot.textContent = ""; };
+  const err = h("p",{class:"err",hidden:true}); const fail = t => { err.hidden = false; err.textContent = t; };
+  const f = h("form",{class:"dlg ct-tr",role:"dialog","aria-modal":"true","aria-labelledby":"trlT",autocomplete:"off"});
+  const ov = h("div",{class:"overlay",onclick:x => { if (x.target === ov) close(); }}, f);
+  ov.addEventListener("keydown", x => { if (x.key === "Escape") close(); });
+  slot.append(ov);
+
+  const passoListas = async () => {
+    f.textContent = ""; f.append(h("h2",{class:"t",id:"trlT"},"De quais listas vêm as ideias?"), h("p",{class:"small muted"},"Carregando seus quadros…"));
+    const r = await trelloCall("quadros");
+    if (!r.ok) { f.append(h("p",{class:"err"}, r.erro || "falhou"), h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Fechar"))); return; }
+    const marcadas = new Set(((ct.trello && ct.trello.listas) || []).map(l => l.id));
+    f.textContent = "";
+    f.append(h("h2",{class:"t",id:"trlT"},"De quais listas vêm as ideias?"), h("p",{class:"small muted"},"Marque até 12 listas. A ÍRIS lê os cartões abertos delas."));
+    const box = h("div",{class:"ct-trq"});
+    for (const q of r.quadros) { if (!q.listas.length) continue;
+      box.append(h("div",{class:"small ct-trqh"}, q.nome));
+      for (const l of q.listas) box.append(h("label",{class:"ct-check"}, h("input",{type:"checkbox",value:l.id,"data-nome":l.nome,"data-quadro":q.nome,checked:marcadas.has(l.id)}), " " + l.nome)); }
+    if (!box.childElementCount) box.append(h("p",{class:"small"},"Não achei quadros abertos nesta conta do Trello."));
+    f.append(box, err, h("div",{class:"row-end",style:"margin-top:8px"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"), h("button",{class:"btn olive",type:"submit",id:"trlGo"},"Salvar e buscar")));
+    f.onsubmit = async ev => { ev.preventDefault();
+      const listas = [...box.querySelectorAll("input:checked")].map(x => ({ id:x.value, nome:x.dataset.nome, quadro:x.dataset.quadro }));
+      if (listas.length > 12) return fail("Escolha no máximo 12 listas.");
+      $("trlGo").disabled = true; $("trlGo").textContent = "Buscando…";
+      const s = await trelloCall("escolher", { listas });
+      if (!s.ok && s.erro) { $("trlGo").disabled = false; $("trlGo").textContent = "Salvar e buscar"; return fail(s.erro); }
+      close(); toast(listas.length ? `Pronto: ${s.total || 0} ideia(s) trazidas do Trello.` : "Nenhuma lista escolhida."); trelloCarregar(); };
+  };
+  if (soListas) return passoListas();
+
+  const key = h("input",{type:"text",id:"trlKey",placeholder:"32 letras e números",spellcheck:"false",autocapitalize:"off"});
+  const tok = h("input",{type:"text",id:"trlTok",placeholder:"Cole aqui o token",spellcheck:"false",autocapitalize:"off"});
+  f.append(h("h2",{class:"t",id:"trlT"},"Conectar o Trello"),
+    h("ol",{class:"ct-passos small"},
+      h("li",null,"Abra ", h("a",{href:"https://trello.com/power-ups/admin",target:"_blank",rel:"noopener noreferrer"},"trello.com/power-ups/admin"), ", toque em ", h("b",null,"Novo"), ", dê o nome ", h("b",null,"ÍRIS"), ", escolha seu espaço de trabalho e preencha seu e-mail. O campo de URL pode ficar vazio."),
+      h("li",null,"Dentro do Power-Up, abra ", h("b",null,"Chave de API"), " → ", h("b",null,"Gerar uma nova chave de API"), ". Copie a ", h("b",null,"Chave de API"), " (não o Segredo) e cole aqui:")),
+    h("label",null,"Chave de API", key),
+    h("ol",{class:"ct-passos small",start:"3"}, h("li",null,"Toque em Autorizar: o Trello vai pedir permissão ", h("b",null,"só de leitura"), ". Toque em Permitir e copie o token que aparecer.")),
+    h("div",{class:"row-end",style:"margin:0"}, h("button",{class:"btn ghost",type:"button",onclick:()=>{ const k = key.value.trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return fail("Cole primeiro a Chave de API (32 letras e números).");
+      err.hidden = true; window.open("https://trello.com/1/authorize?expiration=never&name=%C3%8DRIS&scope=read&response_type=token&key=" + encodeURIComponent(k), "_blank", "noopener"); }},"Autorizar no Trello")),
+    h("label",null,"Token", tok), err,
+    h("p",{class:"small muted"},"A chave e o token ficam guardados só no servidor da ÍRIS. Para desligar, é só revogar o token no Trello."),
+    h("div",{class:"row-end",style:"margin-top:6px"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"), h("button",{class:"btn olive",type:"submit",id:"trlGo"},"Conectar")));
+  f.onsubmit = async ev => { ev.preventDefault();
+    $("trlGo").disabled = true; $("trlGo").textContent = "Conferindo…";
+    const r = await trelloCall("salvar", { key:key.value, token:tok.value });
+    if (!r.ok) { $("trlGo").disabled = false; $("trlGo").textContent = "Conectar"; return fail(r.erro || "Não deu certo."); }
+    toast("Trello conectado como " + r.usuario + "."); ct.trello = Object.assign({}, ct.trello, { ok:true, conectado:true, usuario:r.usuario, listas:[] }); passoListas(); };
+  setTimeout(() => key.focus(), 0);
 }
 
 /* ---------- textos ---------- */
@@ -139,11 +250,11 @@ async function conteudoPostar(rede){
 }
 
 function conteudoAbrir(p){
-  ct.postId = p.id; ct.tema = p.tema || ""; ct.redes = new Set(p.redes && p.redes.length ? p.redes : ["linkedin"]); ct.textos = Object.assign({}, p.textos);
+  ct.postId = p.id; setTema(p.tema || ""); ct.redes = new Set(p.redes && p.redes.length ? p.redes : ["linkedin"]); ct.textos = Object.assign({}, p.textos);
   const im = p.imagem || {}; ct.modo = im.modo === "foto" ? "card" : (im.modo || "card"); ct.formato = im.formato || "retrato"; ct.estilo = im.estilo || "perola"; ct.titulo = im.titulo || ""; ct.promptIA = im.promptIA || ""; ct.iaImg = null; ct.fotos = [];
   renderConteudo(); conteudoDesenhar(); scrollTo({ top:0, behavior:"smooth" });
 }
-function conteudoNovo(){ Object.assign(ct, { tema:"", textos:{}, titulo:"", promptIA:"", fotos:[], iaImg:null, postId:null, modo:"card" }); renderConteudo(); conteudoDesenhar(); }
+function conteudoNovo(){ setTema(""); Object.assign(ct, { textos:{}, titulo:"", promptIA:"", fotos:[], iaImg:null, postId:null, modo:"card" }); renderConteudo(); conteudoDesenhar(); }
 
 /* ---------- tela ---------- */
 function renderConteudo(){
@@ -164,6 +275,10 @@ function renderConteudo(){
     h("div",{class:"small muted",style:"margin:10px 0 6px"},"Onde vai sair"), redes,
     h("label",{style:"margin-top:10px"},"Tom", tom),
     h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:conteudoEscrever}, ct.txtBusy ? "Escrevendo…" : (Object.keys(ct.textos).length ? "Escrever de novo" : "Escrever os textos")))));
+
+  // ideias do Trello, ao lado da ideia
+  grid.append(trelloCard());
+  if (!ct.trello && window.irisSb && !ct.trLoading) { ct.trLoading = true; trelloCarregar(); }
 
   // 2. textos
   const tx = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"2. Os textos")));
@@ -248,7 +363,7 @@ function abrirTrazer(d){
     h("div",{class:"row-end",style:"margin-top:6px;flex-wrap:wrap"},
       h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"),
       h("button",{class:"btn ghost",type:"button",onclick:async()=>{ const t = ta.value.trim();
-        ct.tema = t; ct.fotos = []; for (const x of imgs.slice(0,1)) try { ct.fotos.push(await createImageBitmap(x)); } catch {}
+        setTema(t); ct.fotos = []; for (const x of imgs.slice(0,1)) try { ct.fotos.push(await createImageBitmap(x)); } catch {}
         if (ct.fotos.length) ct.modo = "foto"; ct.postId = null; ct.textos = {}; close(); location.hash = "#conteudo"; setTimeout(() => { renderConteudo(); conteudoDesenhar(); }, 50); }},"Virar post"),
       h("button",{class:"btn olive",type:"submit",id:"trGo"},"Mandar para a Entrada")));
   f.onsubmit = async ev => { ev.preventDefault();

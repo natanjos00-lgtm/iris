@@ -334,3 +334,10 @@ html.cx-lock,html.cx-lock body{overflow:hidden}
 .ent-wa{margin-top:10px}
 .ct-card label:not(.ct-check):not(.ct-file)>input,.ct-card label:not(.ct-check):not(.ct-file)>select,.ct-card label>textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px}
 .dlg .ct-file{width:auto;align-self:flex-start;padding:8px 14px}
+.ct-ideias{max-height:460px;overflow:auto}
+.ct-row input[type=text]{flex:1;min-width:160px}
+.ct-passos{padding-left:20px;margin:6px 0;line-height:1.5}.ct-passos li{margin:4px 0}
+.ct-trq{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.ct-trqh{margin:10px 0 2px;font-weight:600;color:var(--ink)}
+.dlg label.ct-check,.ct-card label.ct-check{display:flex!important;flex-direction:row;align-items:center;gap:8px;text-align:left;margin:4px 0;color:var(--ink-2)}
+.dlg label.ct-check input{width:auto;margin:0}
