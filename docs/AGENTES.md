@@ -56,3 +56,9 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - **Nunca publica sozinho.** No app, a usuária revisa e escolhe entre "Aprovar e publicar no LinkedIn", "Pedir outra versão" e "Recusar este post".
 - Função `linkedin`: OAuth com o app de desenvolvedora da própria usuária (Share on LinkedIn + OpenID Connect, ambos gratuitos), endereço de retorno `…/functions/v1/linkedin`, token de cerca de 60 dias guardado em `conector_segredos`. A ação `publicar` envia a imagem e cria o post pela Posts API (`LinkedIn-Version` 202609, texto no formato "little text"). O publicar exige dois toques.
 - Instagram continua com o compartilhamento: a API oficial só publica em contas profissionais ligadas a uma página do Facebook.
+
+## Endereço reserva na Vercel (03/12/2026)
+- Algumas redes bloqueiam tudo da Cloudflare (`*.workers.dev`, `*.pages.dev`). A ÍRIS também é publicada em **https://iris-natanjos.vercel.app**: plano Hobby gratuito da conta dela, deploy automático do `main`, com os mesmos dados e o mesmo login (Supabase).
+- `vercel.json` encaminha `/api/*` (IA de imagem) pelo servidor da Vercel para o Worker da Cloudflare. Assim funciona mesmo numa rede que bloqueia a Cloudflare.
+- `.vercelignore` tira do ar os mesmos arquivos internos que o `.assetsignore`.
+- A volta do LinkedIn vai para o endereço onde ela começou a conexão (lista fixa de endereços permitidos na função `linkedin`).

@@ -16,3 +16,5 @@ package-lock.json
 *.zip
 index (1).html
 *.md
+vercel.json
+.vercelignore
