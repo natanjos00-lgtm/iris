@@ -62,3 +62,4 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - `vercel.json` encaminha `/api/*` (IA de imagem) pelo servidor da Vercel para o Worker da Cloudflare. Assim funciona mesmo numa rede que bloqueia a Cloudflare.
 - `.vercelignore` tira do ar os mesmos arquivos internos que o `.assetsignore`.
 - A volta do LinkedIn vai para o endereço onde ela começou a conexão (lista fixa de endereços permitidos na função `linkedin`).
+- Aviso de vencimento do LinkedIn: a função `linkedin`, chamada pelo cron `iris-linkedin-vencimento` todo dia às 09:00, manda uma notificação no celular quando faltam 7 dias ou menos. O aviso sai uma vez por autorização (`config.avisado`).
