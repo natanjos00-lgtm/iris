@@ -1,7 +1,7 @@
 "use strict";
 /* ÍRIS · Interface: central de aprovações e registro do que a ÍRIS fez. */
 
-const ORIGIN_LABEL = { conversa:"Conversa", esvaziar:"Esvaziar a mente", voz:"Voz", "agente:conteudo":"Agente de Conteúdo" };
+const ORIGIN_LABEL = { conversa:"Conversa", esvaziar:"Esvaziar a mente", voz:"Voz", "agente:conteudo":"Agente de Conteúdo", "agente:projetos":"Agente de Projetos", "agente:resumo":"Resumo do dia" };
 const STATUS_LABEL = { pendente:"Esperando você", aprovada:"Aprovada", recusada:"Recusada", executada:"Feita", falhou:"Não deu certo" };
 const ACTOR_LABEL = { ia:"ÍRIS", natalia:"Você", conector:"Conector", sistema:"Sistema" };
 const whenFmt = new Intl.DateTimeFormat("pt-BR",{ timeZone:TZ, day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });

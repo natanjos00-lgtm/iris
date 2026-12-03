@@ -61,4 +61,5 @@ function renderArea(key){
       ul.append(row); });
     c.append(ul); v.append(c);
   }
+  if (key === "projetos" && typeof projetosPainel === "function") projetosPainel();
 }

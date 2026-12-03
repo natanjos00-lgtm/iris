@@ -381,3 +381,13 @@ button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;t
 .mem-essencial{box-shadow:inset 3px 0 0 var(--olive)}.mem-alta{box-shadow:inset 2px 0 0 color-mix(in oklab,var(--olive) 60%,transparent)}
 .ct-voz select{width:100%;box-sizing:border-box;background:var(--tile);border:1px solid var(--glass-b);color:var(--ink);border-radius:10px;padding:9px 10px;font:inherit;margin-top:4px}
 .ct-voz input[type=text]{width:100%;box-sizing:border-box;background:var(--tile);border:1px solid var(--glass-b);color:var(--ink);border-radius:10px;padding:9px 10px;font:inherit;margin-top:4px}
+/* Projetos */
+.pj-painel{margin-bottom:16px}
+.pj-l{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.pj-li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
+.pj-main{flex:1;min-width:200px;display:grid;gap:3px}
+.pj-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.pj-top b{font-weight:500;margin-right:4px}
+.pj-b{display:flex;gap:6px;flex-wrap:wrap}
+.pj-parado{box-shadow:inset 3px 0 0 var(--amber,#C27840)}
+.pj-alta{color:var(--olive);border-color:var(--olive)}
+.pj-outros{margin-top:12px}.pj-outros summary{cursor:pointer;color:var(--muted);font-size:14px}

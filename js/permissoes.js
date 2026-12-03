@@ -11,7 +11,7 @@
   const POLICY = {
     buscar_emails: "fonte", consultar_agenda: "fonte", consultar_casa: "fonte",
     resumo_financeiro: "livre", iniciar_temporizador: "livre",
-    adicionar_item: "interna", concluir_item: "interna", remarcar_item: "interna", guardar_memoria: "interna", definir_foco: "interna", adicionar_etapas: "interna", registrar_lancamento: "interna",
+    adicionar_item: "interna", concluir_item: "interna", remarcar_item: "interna", guardar_memoria: "interna", proximo_passo_projeto: "interna", definir_foco: "interna", adicionar_etapas: "interna", registrar_lancamento: "interna",
     criar_evento: "externa"
   };
   const RISK = { interna: "baixo", externa: "medio", nova: "alto" };
@@ -24,6 +24,7 @@
     switch (name) {
       case "adicionar_item": return `Adicionar "${short(a.titulo, 80)}"${a.data ? " para " + a.data : ""}`;
       case "concluir_item": return `Concluir "${short(itemTitle(a.id), 80)}"`;
+      case "proximo_passo_projeto": return `Registrar o próximo passo de ${short(a.nome || "um projeto", 60)}: "${short(a.passo, 80)}"`;
       case "guardar_memoria": return `Anotar na memória: "${short(a.titulo, 80)}"`;
       case "remarcar_item": return `Remarcar "${short(a.titulo || itemTitle(a.id), 80)}" para ${a.data}`;
       case "definir_foco": return `Trocar o foco de hoje (${(a.ids || []).length} itens)`;
