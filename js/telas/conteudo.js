@@ -92,7 +92,8 @@ function trelloCard(){
   if (!T.conectado) { c.append(h("p",{class:"small muted"},"Conecte o Trello e a ÍRIS traz as ideias das listas que você escolher, duas vezes por dia. Ela só lê: não cria, não move e não apaga nada lá."),
     h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",onclick:()=>abrirTrelloSetup(false)},"Conectar o Trello"))); return c; }
   if (!T.listas.length) { c.append(h("p",{class:"small"},"Conectado como " + (T.usuario || "você") + ". Falta escolher de quais listas vêm as ideias."), h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",onclick:()=>abrirTrelloSetup(true)},"Escolher listas"))); return c; }
-  c.append(h("p",{class:"small muted"}, "Lendo " + T.listas.map(l => l.nome + (l.quadro ? " (" + l.quadro + ")" : "")).join(", ") + (T.ultima_sync ? " · última busca " + agWhen(T.ultima_sync) : "")));
+  const nq = new Set(T.listas.map(l => l.quadro)).size;
+  c.append(h("p",{class:"small muted",title:T.listas.map(l => l.nome + " · " + l.quadro).join("\n")}, `Lendo ${T.listas.length} lista${T.listas.length > 1 ? "s" : ""} de ${nq} quadro${nq > 1 ? "s" : ""}` + (T.ultima_sync ? " · última busca " + agWhen(T.ultima_sync) : "")));
   if (T.ultimo_erro) c.append(h("p",{class:"small ag-err"},"Última busca falhou: " + T.ultimo_erro));
   const busca = h("input",{type:"text",placeholder:"Procurar nas ideias",value:ct.ideiaBusca,oninput:e=>{ ct.ideiaBusca = e.target.value; desenharLista(); }});
   const lista = h("ul",{class:"items ct-ideias"});
@@ -271,19 +272,19 @@ function renderConteudo(){
   v.append(h("div",{class:"area-h"}, h("div",null, h("div",{class:"eyebrow"},"Agente de Conteúdo"), h("h1",{class:"t"},"Conteúdo"),
     h("p",{class:"lede"},"Você conta a ideia; a ÍRIS escreve para cada rede e prepara a imagem. Quem publica é você."))));
 
-  const grid = h("div",{class:"area-grid ct-grid"});
+  const grid = h("div",{class:"ct-grid"}), colA = h("div",{class:"ct-col"}), colB = h("div",{class:"ct-col ct-side"});
   // 1. ideia
   const redes = h("div",{class:"ct-chips",role:"group","aria-label":"Redes"});
   for (const [k, r] of Object.entries(REDES)) redes.append(h("button",{class:"chip"+(ct.redes.has(k)?" on":""),type:"button","aria-pressed":String(ct.redes.has(k)),onclick:()=>{ ct.tema = $("ctTema").value; ct.redes.has(k) ? ct.redes.delete(k) : ct.redes.add(k); renderConteudo(); }}, r.nome));
   const tom = h("select",{id:"ctTom",onchange:e=>{ ct.tom = e.target.value; }}, ...TONS.map(([k,l]) => h("option",{value:k,selected:k === ct.tom},l)));
-  grid.append(h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"1. A ideia"), ct.postId ? h("button",{class:"link",type:"button",onclick:conteudoNovo},"Novo post") : null),
+  colA.append(h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"1. A ideia"), ct.postId ? h("button",{class:"link",type:"button",onclick:conteudoNovo},"Novo post") : null),
     h("label",null,"Sobre o que é o post?", h("textarea",{id:"ctTema",rows:"4",placeholder:"Ex.: aprendi no estágio que escutar antes de responder muda a conversa…"}, ct.tema)),
     h("div",{class:"small muted",style:"margin:10px 0 6px"},"Onde vai sair"), redes,
     h("label",{style:"margin-top:10px"},"Tom", tom),
     h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:conteudoEscrever}, ct.txtBusy ? "Escrevendo…" : (Object.keys(ct.textos).length ? "Escrever de novo" : "Escrever os textos")))));
 
   // ideias do Trello, ao lado da ideia
-  grid.append(trelloCard());
+  colB.append(trelloCard());
   if (!ct.trello && window.irisSb && !ct.trLoading) { ct.trLoading = true; trelloCarregar(); }
 
   // 2. textos
@@ -292,9 +293,9 @@ function renderConteudo(){
   for (const k of ct.redes) { const r = REDES[k], val = ct.textos[k] || "";
     const cnt = h("span",{class:"small muted ct-cnt"}, `${val.length}/${r.max}`);
     tx.append(h("label",{class:"ct-rede"}, h("span",{class:"ct-rh"}, r.nome, cnt),
-      h("textarea",{rows:"7",oninput:e=>{ ct.textos[k] = e.target.value; cnt.textContent = `${e.target.value.length}/${r.max}`; cnt.classList.toggle("ct-over", e.target.value.length > r.max); }}, val))); }
+      h("textarea",{rows:"11",oninput:e=>{ ct.textos[k] = e.target.value; cnt.textContent = `${e.target.value.length}/${r.max}`; cnt.classList.toggle("ct-over", e.target.value.length > r.max); }}, val))); }
   if (Object.keys(ct.textos).length) tx.append(h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:()=>{ conteudoSalvar(); toast("Rascunho guardado."); }},"Guardar rascunho")));
-  grid.append(tx);
+  colA.append(tx);
 
   // 3. imagem
   const im = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"3. A imagem")));
@@ -313,7 +314,7 @@ function renderConteudo(){
     h("div",{class:"ct-row"}, h("label",null,"Formato", fmt), ct.modo === "card" ? h("label",null,"Cores", est) : null),
     ct.modo !== "card" ? h("label",{class:"ct-check"}, h("input",{type:"checkbox",checked:ct.tituloNaImagem,onchange:e=>{ ct.tituloNaImagem = e.target.checked; conteudoDesenhar(); }}), " Escrever a frase por cima") : null,
     h("div",{class:"ct-prev"}, h("canvas",{id:"ctCanvas","aria-label":"Prévia da imagem do post",role:"img"}))].filter(Boolean));
-  grid.append(im);
+  colA.append(im);
 
   // 4. publicar
   const pub = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"4. Publicar")),
@@ -322,7 +323,7 @@ function renderConteudo(){
   const P = (ct.hist.find(p => p.id === ct.postId) || {}).publicado || {};
   for (const k of ct.redes) acts.append(h("button",{class:"btn "+(ct.textos[k] ? "olive" : "ghost"),type:"button",onclick:()=>conteudoPostar(k)}, (P[k] ? "Abrir de novo no " : "Postar no ") + REDES[k].nome));
   pub.append(acts);
-  grid.append(pub);
+  colA.append(pub);
 
   // histórico
   const hi = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"Posts")));
@@ -331,8 +332,8 @@ function renderConteudo(){
     return h("li",{class:"item ap"}, h("div",{style:"min-width:0"}, h("span",{class:"ttl",style:"text-decoration:none;color:var(--ink)"}, (p.tema || "(sem tema)").slice(0,90)),
       h("div",{class:"meta"}, [agWhen(p.created_at), env.length ? "enviado para " + env.map(r => (REDES[r] || {}).nome || r).join(", ") : "rascunho", (p.imagem || {}).geradaPorIA ? "imagem por IA" : ""].filter(Boolean).join(" · "))),
       h("div",{class:"row-end",style:"margin-top:0"}, h("button",{class:"btn ghost",type:"button",onclick:()=>conteudoAbrir(p)},"Abrir"))); })));
-  grid.append(hi);
-  v.append(grid);
+  colB.append(hi);
+  grid.append(colA, colB); v.append(grid);
   setTimeout(conteudoDesenhar, 0);
 }
 

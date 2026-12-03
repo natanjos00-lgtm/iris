@@ -317,7 +317,10 @@ html.cx-lock,html.cx-lock body{overflow:hidden}
 .ag-acts a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
 /* ---------- Agente de Conteúdo ---------- */
-.ct-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
+.ct-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:22px;align-items:start}
+.ct-col{display:flex;flex-direction:column;gap:22px;min-width:0}
+
+@media (max-width:980px){.ct-grid{grid-template-columns:1fr}}
 .ct-card label{display:block;margin-top:8px}
 .ct-card textarea{width:100%;box-sizing:border-box;resize:vertical;line-height:1.45}
 .ct-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
@@ -334,7 +337,7 @@ html.cx-lock,html.cx-lock body{overflow:hidden}
 .ent-wa{margin-top:10px}
 .ct-card label:not(.ct-check):not(.ct-file)>input,.ct-card label:not(.ct-check):not(.ct-file)>select,.ct-card label>textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px}
 .dlg .ct-file{width:auto;align-self:flex-start;padding:8px 14px}
-.ct-ideias{max-height:460px;overflow:auto}
+.ct-ideias{max-height:62vh;overflow:auto}
 .ct-row input[type=text]{flex:1;min-width:160px}
 .ct-passos{padding-left:20px;margin:6px 0;line-height:1.5}.ct-passos li{margin:4px 0}
 .ct-trq{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
@@ -342,3 +345,7 @@ html.cx-lock,html.cx-lock body{overflow:hidden}
 .dlg label.ct-check,.ct-card label.ct-check{display:flex!important;flex-direction:row;align-items:center;gap:8px;text-align:left;margin:4px 0;color:var(--ink-2)}
 .dlg label.ct-check input{width:auto;margin:0}
 button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px}
+.ct-card textarea,.ct-card input[type=text],.ct-card select,.ct-tr input[type=text]{background:var(--tile);border:1px solid var(--glass-b);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;line-height:1.5}
+.ct-card textarea:focus,.ct-card input[type=text]:focus,.ct-card select:focus{outline:none;border-color:var(--olive);box-shadow:0 0 0 3px var(--olive-soft)}
+.ct-card select option{background:var(--card);color:var(--ink)}
+.ct-prev{max-width:420px;margin-left:auto;margin-right:auto}
