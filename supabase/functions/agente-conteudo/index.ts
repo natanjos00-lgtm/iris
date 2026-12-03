@@ -29,9 +29,18 @@ const REDES = ["linkedin", "instagram"];
 
 // mesmos guias da tela Conteúdo (js/telas/conteudo.js, GUIA_REDE)
 const GUIA: Record<string, string> = {
-  linkedin: "LinkedIn: profissional e reflexivo. As 2 primeiras linhas precisam prender (é o que aparece antes do 'ver mais'). Estrutura: situação ou aprendizado real -> o que mudou -> lição prática para quem lê. Parágrafos de 1-2 linhas com espaço entre eles. 700 a 1.300 caracteres. Emojis quase nenhum. Termine com uma pergunta que puxe comentários. No máximo 3 hashtags, no fim.",
-  instagram: "Instagram: legenda próxima e mais emocional, como conversa com amiga. Primeira linha curta e forte. 300 a 900 caracteres. Emojis com moderação. Termine com chamada para salvar, comentar ou mandar para alguém. Depois de uma linha em branco, 5 a 10 hashtags relevantes.",
+  linkedin: "LinkedIn: reflexivo e com repertório. As 2 primeiras linhas precisam prender (é o que aparece antes do 'ver mais'), sem frase de efeito vazia. Parágrafos de 2 a 4 frases, com uma ou outra linha curta para respiro. 900 a 1.600 caracteres. Emojis quase nenhum. Pode fechar com uma pergunta reflexiva de verdade. No máximo 3 hashtags específicas, no fim.",
+  instagram: "Instagram: legenda mais próxima e pessoal, mas sem infantilizar nem perder o repertório. Primeira linha curta e forte. 400 a 1.000 caracteres. Emojis com moderação (0 a 2). Sem chamada pronta para salvar/comentar. Depois de uma linha em branco, 3 a 5 hashtags específicas.",
 };
+
+// "Minha voz" (fin/voz): o mesmo guia que a tela Conteúdo usa
+async function voz(uid: string) {
+  const { data } = await svc.from("fin").select("data").eq("user_id", uid).eq("key", "voz").maybeSingle();
+  const v: any = data?.data ?? {}; const a = (v.aprendizados ?? []).slice(-15);
+  return [v.guia && "GUIA DA VOZ DELA:\n" + v.guia, v.proibidos && "NUNCA FAÇA:\n" + v.proibidos,
+    v.exemplos && "EXEMPLOS REAIS DA ESCRITA DELA (imite o ritmo e o uso de conceitos, não copie o conteúdo):\n" + v.exemplos,
+    a.length && "CORREÇÕES QUE ELA JÁ FEZ (respeite todas):\n- " + a.join("\n- ")].filter(Boolean).join("\n\n");
+}
 
 // privacidade mínima no servidor: CPF e números de cartão nunca vão para a IA
 const mascarar = (t: string) => t.replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[cpf]").replace(/\b(?:\d[ -]?){13,19}\b/g, "[cartão]");
@@ -108,10 +117,11 @@ async function postDaSemana(uid: string, comAviso: boolean) {
     const avisos = comAviso ? await avisar(uid, "ÍRIS · Conteúdo", "Era dia do post da semana, mas não achei ideias novas no Trello. Quer me passar um tema?", "./#conteudo") : 0;
     return { ok: false, acao: "sem_ideias", avisos };
   }
-  const P = await perfil();
+  const [P, V] = await Promise.all([perfil(), voz(uid)]);
   const prompt = `Você é a ÍRIS, assistente de conteúdo de ${P.nome || "uma pessoa"}, ${P.descricao || ""}. Escreva o post da semana sobre a ideia abaixo, na voz dela (primeira pessoa), em português do Brasil.
 Ideia (cartão do Trello dela): """${mascarar(ideia.titulo + (ideia.descricao ? "\n\n" + ideia.descricao : "")).slice(0, 5000)}"""
 De onde veio: quadro "${ideia.quadro}", lista "${ideia.lista}"${(ideia.etiquetas ?? []).length ? ", etiquetas: " + ideia.etiquetas.join(", ") : ""}. Use como pista de pilar e formato.
+${V}
 Regras gerais: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Não atribua a ela experiências, atendimentos, prática clínica, títulos ou credenciais que a ideia não mencione (ela é estudante). Nada de clichês de coach.
 Cada rede tem linguagem própria. Escreva um texto DIFERENTE para cada uma (não é o mesmo texto encurtado), seguindo:
 ${REDES.map((r) => "- " + GUIA[r]).join("\n")}

@@ -12,12 +12,25 @@ const REDES = {
 };
 /* como cada rede pede o texto: a IA recebe isto para nunca entregar o mesmo texto em todas */
 const GUIA_REDE = {
-  linkedin:  "LinkedIn: profissional e reflexivo. As 2 primeiras linhas precisam prender (é o que aparece antes do 'ver mais'). Estrutura: situação ou aprendizado real -> o que mudou -> lição prática para quem lê. Parágrafos de 1-2 linhas com espaço entre eles. 700 a 1.300 caracteres. Emojis quase nenhum. Termine com uma pergunta que puxe comentários. No máximo 3 hashtags, no fim.",
-  instagram: "Instagram: legenda próxima e mais emocional, como conversa com amiga. Primeira linha curta e forte. 300 a 900 caracteres. Emojis com moderação. Termine com chamada para salvar, comentar ou mandar para alguém. Depois de uma linha em branco, 5 a 10 hashtags relevantes.",
-  facebook:  "Facebook: tom de conversa e comunidade, contando a história com começo, meio e fim. 400 a 900 caracteres. Termine convidando a pessoa a contar a experiência dela. Sem lista de hashtags.",
-  threads:   "Threads: curto e espontâneo, como um pensamento em voz alta. Até 450 caracteres. Uma ideia só. Sem hashtags ou no máximo 1.",
-  x:         "X: uma ideia só, direta e afiada. Até 270 caracteres contando tudo. Sem hashtags ou no máximo 1."
+  linkedin:  "LinkedIn: reflexivo e com repertório. As 2 primeiras linhas precisam prender (é o que aparece antes do 'ver mais'), sem frase de efeito vazia. Parágrafos de 2 a 4 frases, com uma ou outra linha curta para respiro. 900 a 1.600 caracteres. Emojis quase nenhum. Pode fechar com uma pergunta reflexiva de verdade. No máximo 3 hashtags específicas, no fim.",
+  instagram: "Instagram: legenda mais próxima e pessoal, mas sem infantilizar nem perder o repertório. Primeira linha curta e forte. 400 a 1.000 caracteres. Emojis com moderação (0 a 2). Sem chamada pronta para salvar/comentar. Depois de uma linha em branco, 3 a 5 hashtags específicas.",
+  facebook:  "Facebook: tom de conversa, contando a história com começo, meio e fim. 400 a 900 caracteres. Sem lista de hashtags.",
+  threads:   "Threads: curto, como um pensamento em voz alta, mas com conteúdo. Até 450 caracteres. Uma ideia só. Sem hashtags ou no máximo 1.",
+  x:         "X: uma ideia só, precisa. Até 270 caracteres contando tudo. Sem hashtags ou no máximo 1."
 };
+/* "Minha voz": guia de escrita dela, guardado em fin/voz (editável na tela e usado também pelo agente do servidor) */
+let vozDoc = null;
+async function vozCarregar(){ try { const { data } = await irisSb.from("fin").select("data").eq("key","voz").maybeSingle(); vozDoc = data && data.data || {}; } catch { vozDoc = vozDoc || {}; } return vozDoc; }
+function vozPrompt(){
+  const v = vozDoc || {}; const a = (v.aprendizados || []).slice(-15);
+  return [v.guia && "GUIA DA VOZ DELA:\n" + v.guia, v.proibidos && "NUNCA FAÇA:\n" + v.proibidos, v.exemplos && "EXEMPLOS REAIS DA ESCRITA DELA (imite o ritmo e o uso de conceitos, não copie o conteúdo):\n" + v.exemplos,
+    a.length && "CORREÇÕES QUE ELA JÁ FEZ (respeite todas):\n- " + a.join("\n- ")].filter(Boolean).join("\n\n");
+}
+async function vozAprender(t){
+  t = String(t || "").trim(); if (!t) return;
+  await vozCarregar(); const v = Object.assign({}, vozDoc); v.aprendizados = [...(v.aprendizados || []), t + " (" + new Date().toLocaleDateString("pt-BR") + ")"].slice(-40);
+  await irisSb.from("fin").upsert({ user_id:(await irisSb.auth.getUser()).data.user.id, key:"voz", data:v, updated_at:new Date().toISOString() }); vozDoc = v;
+}
 const TONS = [["profissional","Profissional"],["inspirador","Inspirador"],["leve","Leve"],["didatico","Didático"],["pessoal","Pessoal, contando uma história"]];
 const FORMATOS = { retrato:[1080,1350,"Retrato 4:5"], quadrado:[1080,1080,"Quadrado"], paisagem:[1200,627,"Paisagem (link)"] };
 const ESTILOS = {
@@ -169,10 +182,12 @@ async function conteudoEscrever(){
   if (!ct.redes.size) { toast("Escolha pelo menos uma rede."); return false; }
   if (!sample || !sample.json) { toast("A IA não está disponível agora."); return false; }
   ct.txtBusy = true; renderConteudo(); let ok = false;
+  await vozCarregar();
   const tom = (TONS.find(t => t[0] === ct.tom) || TONS[0])[1];
   try {
     const out = await sample.json(`Você é a ÍRIS, assistente de conteúdo de ${PERFIL.nome || "uma pessoa"}, ${PERFIL.descricao}. Escreva um post sobre a ideia abaixo, na voz dela (primeira pessoa), em português do Brasil, tom ${tom}.
 Ideia: """${ct.tema}"""${ct.contexto ? `\nDe onde veio (organização dela no Trello, use como pista de pilar e formato): ${ct.contexto}. Se a lista indicar Reels, escreva a legenda e, no começo do texto do Instagram, um roteiro curto do vídeo (gancho, 3 a 5 falas, fechamento).` : ""}
+${vozPrompt()}
 Regras gerais: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Não atribua a ela experiências, atendimentos, prática clínica, títulos ou credenciais que a ideia não mencione (ela é estudante). Nada de clichês de coach.
 Cada rede tem linguagem própria. Escreva um texto DIFERENTE para cada uma (não é o mesmo texto encurtado), seguindo:
 ${[...ct.redes].map(r => "- " + GUIA_REDE[r]).join("\n")}
@@ -288,7 +303,7 @@ function renderConteudo(){
     h("div",{class:"row-end"}, h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:conteudoEscrever}, ct.txtBusy ? "Escrevendo…" : (Object.keys(ct.textos).length ? "Escrever de novo" : "Escrever os textos")))));
 
   // ideias do Trello, ao lado da ideia
-  colB.append(agendaCard(), linkedinCard());
+  colB.append(vozCard(), agendaCard(), linkedinCard());
   colB.append(trelloCard());
   if (!ct.trello && window.irisSb && !ct.trLoading) { ct.trLoading = true; trelloCarregar(); }
 
@@ -299,7 +314,14 @@ function renderConteudo(){
     const cnt = h("span",{class:"small muted ct-cnt"}, `${val.length}/${r.max}`);
     tx.append(h("label",{class:"ct-rede"}, h("span",{class:"ct-rh"}, r.nome, cnt),
       h("textarea",{rows:"11",oninput:e=>{ ct.textos[k] = e.target.value; cnt.textContent = `${e.target.value.length}/${r.max}`; cnt.classList.toggle("ct-over", e.target.value.length > r.max); }}, val))); }
-  if (Object.keys(ct.textos).length) tx.append(h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:()=>{ conteudoSalvar(); toast("Rascunho guardado."); }},"Guardar rascunho")));
+  if (Object.keys(ct.textos).length) {
+    const fb = h("input",{type:"text",id:"ctFb",placeholder:"O que soou artificial ou errado? (ex.: muito formal, frase de efeito, faltou o conceito)"});
+    tx.append(h("label",{class:"ct-fb"},"Não ficou com a sua cara?", fb),
+      h("div",{class:"row-end"},
+        h("button",{class:"btn ghost",type:"button",onclick:()=>{ conteudoSalvar(); toast("Rascunho guardado."); }},"Guardar rascunho"),
+        h("button",{class:"btn olive",type:"button",disabled:ct.txtBusy,onclick:async()=>{ const t = fb.value.trim(); if (!t) { toast("Diga em poucas palavras o que não ficou bom."); fb.focus(); return; }
+          await vozAprender(t); toast("Anotei na sua voz. Reescrevendo…"); conteudoEscrever(); }}, ct.txtBusy ? "Reescrevendo…" : "Ajustar e reescrever")));
+  }
   colA.append(tx);
 
   // 3. imagem
@@ -347,6 +369,34 @@ function renderConteudo(){
   colB.append(hi);
   grid.append(colA, colB); v.append(grid);
   setTimeout(conteudoDesenhar, 0);
+}
+
+/* ---------- Minha voz: o guia que a ÍRIS segue para escrever como você ---------- */
+function vozCard(){
+  const c = h("section",{class:"card ct-card"}, h("div",{class:"card-h"}, h("h2",{class:"t"},"Minha voz")));
+  if (!vozDoc) { c.append(h("p",{class:"small muted"},"Carregando…")); if (window.irisSb && !ct.vozLoading) { ct.vozLoading = true; vozCarregar().then(() => { if (current === "conteudo") renderConteudo(); }); } return c; }
+  const n = (vozDoc.aprendizados || []).length;
+  c.append(h("p",{class:"small muted"},"Como você escreve, o que nunca fazer e trechos seus de referência. A ÍRIS segue isso em todos os posts, inclusive no post da semana." + (n ? ` ${n} correção(ões) suas anotadas.` : "")),
+    h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:abrirVoz},"Ver e editar")));
+  return c;
+}
+function abrirVoz(){
+  const slot = $("dlgSlot"); slot.textContent = ""; const close = () => { slot.textContent = ""; };
+  const v = vozDoc || {};
+  const g = h("textarea",{rows:"10"}, v.guia || ""), p = h("textarea",{rows:"7"}, v.proibidos || ""), e = h("textarea",{rows:"7"}, v.exemplos || ""), a = h("textarea",{rows:"5"}, (v.aprendizados || []).join("\n"));
+  const f = h("form",{class:"dlg ct-tr ct-voz",role:"dialog","aria-modal":"true","aria-labelledby":"vozT"},
+    h("h2",{class:"t",id:"vozT"},"Minha voz"),
+    h("label",null,"Como eu escrevo", g), h("label",null,"Nunca fazer", p), h("label",null,"Trechos meus de referência (cole textos que você escreveu)", e),
+    h("label",null,"Correções que eu já fiz (uma por linha)", a),
+    h("div",{class:"row-end",style:"margin-top:6px"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"), h("button",{class:"btn olive",type:"submit"},"Guardar")));
+  f.onsubmit = async ev => { ev.preventDefault();
+    const nv = { guia:g.value.trim(), proibidos:p.value.trim(), exemplos:e.value.trim(), aprendizados:a.value.split("\n").map(x => x.trim()).filter(Boolean) };
+    const { error } = await irisSb.from("fin").upsert({ user_id:(await irisSb.auth.getUser()).data.user.id, key:"voz", data:nv, updated_at:new Date().toISOString() });
+    if (error) { toast("Não consegui guardar agora."); return; }
+    vozDoc = nv; close(); toast("Sua voz foi atualizada."); renderConteudo(); };
+  const ov = h("div",{class:"overlay",onclick:x => { if (x.target === ov) close(); }}, f);
+  ov.addEventListener("keydown", x => { if (x.key === "Escape") close(); });
+  slot.append(ov);
 }
 
 /* ---------- post da semana: a ÍRIS toma a iniciativa e pede autorização ---------- */
