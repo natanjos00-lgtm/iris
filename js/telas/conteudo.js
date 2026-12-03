@@ -10,6 +10,14 @@ const REDES = {
   threads:   { nome:"Threads",   max:500,  url:t => "https://www.threads.net/intent/post?text=" + encodeURIComponent(t) },
   x:         { nome:"X",         max:280,  url:t => "https://x.com/intent/post?text=" + encodeURIComponent(t) }
 };
+/* como cada rede pede o texto: a IA recebe isto para nunca entregar o mesmo texto em todas */
+const GUIA_REDE = {
+  linkedin:  "LinkedIn: profissional e reflexivo. As 2 primeiras linhas precisam prender (é o que aparece antes do 'ver mais'). Estrutura: situação ou aprendizado real -> o que mudou -> lição prática para quem lê. Parágrafos de 1-2 linhas com espaço entre eles. 700 a 1.300 caracteres. Emojis quase nenhum. Termine com uma pergunta que puxe comentários. No máximo 3 hashtags, no fim.",
+  instagram: "Instagram: legenda próxima e mais emocional, como conversa com amiga. Primeira linha curta e forte. 300 a 900 caracteres. Emojis com moderação. Termine com chamada para salvar, comentar ou mandar para alguém. Depois de uma linha em branco, 5 a 10 hashtags relevantes.",
+  facebook:  "Facebook: tom de conversa e comunidade, contando a história com começo, meio e fim. 400 a 900 caracteres. Termine convidando a pessoa a contar a experiência dela. Sem lista de hashtags.",
+  threads:   "Threads: curto e espontâneo, como um pensamento em voz alta. Até 450 caracteres. Uma ideia só. Sem hashtags ou no máximo 1.",
+  x:         "X: uma ideia só, direta e afiada. Até 270 caracteres contando tudo. Sem hashtags ou no máximo 1."
+};
 const TONS = [["profissional","Profissional"],["inspirador","Inspirador"],["leve","Leve"],["didatico","Didático"],["pessoal","Pessoal, contando uma história"]];
 const FORMATOS = { retrato:[1080,1350,"Retrato 4:5"], quadrado:[1080,1080,"Quadrado"], paisagem:[1200,627,"Paisagem (link)"] };
 const ESTILOS = {
@@ -45,12 +53,13 @@ async function conteudoEscrever(){
   if (!ct.redes.size) { toast("Escolha pelo menos uma rede."); return; }
   if (!sample || !sample.json) { toast("A IA não está disponível agora."); return; }
   ct.txtBusy = true; renderConteudo();
-  const redes = [...ct.redes].map(r => `${r} (até ${REDES[r].max} caracteres)`).join(", ");
   const tom = (TONS.find(t => t[0] === ct.tom) || TONS[0])[1];
   try {
     const out = await sample.json(`Você é a ÍRIS, assistente de conteúdo de ${PERFIL.nome || "uma pessoa"}, ${PERFIL.descricao}. Escreva um post sobre a ideia abaixo, na voz dela (primeira pessoa), em português do Brasil, tom ${tom}.
 Ideia: """${ct.tema}"""
-Regras: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Nada de clichês de coach. Frases curtas, parágrafos de 1 a 2 linhas, abertura que prenda nas 2 primeiras linhas. Hashtags: no máximo 3, só no fim, só se fizerem sentido. Adapte a cada rede: ${redes}.
+Regras gerais: não invente fatos, números, cargos, empresas, eventos ou resultados que não estejam na ideia. Nada de clichês de coach.
+Cada rede tem linguagem própria. Escreva um texto DIFERENTE para cada uma (não é o mesmo texto encurtado), seguindo:
+${[...ct.redes].map(r => "- " + GUIA_REDE[r]).join("\n")}
 Responda só com JSON: {"titulo": "frase curta e forte para escrever numa imagem (até 8 palavras)", "textos": {${[...ct.redes].map(r => `"${r}": "texto"`).join(", ")}}, "imagemPrompt": "descrição EM INGLÊS de uma imagem ilustrativa para o post, sem texto escrito na imagem, sem pessoas reais identificáveis, estilo fotográfico editorial, luz suave, tons pérola e rosados"}`, { cache:false });
     const tx = out && out.textos || {};
     for (const r of ct.redes) if (typeof tx[r] === "string") ct.textos[r] = tx[r].trim();
