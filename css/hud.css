@@ -353,3 +353,6 @@ button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;t
 .ct-aprovar{box-shadow:0 0 0 1px var(--olive),var(--glow,none)}
 .ct-dec{margin-top:10px}
 .ct-copia{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}.ct-copia code{font-size:12px;word-break:break-all;background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:6px 8px;flex:1;min-width:0}
+.ct-fb{margin-top:12px}
+.ct-voz{max-width:720px;width:min(720px,94vw);max-height:88vh;overflow:auto}
+.ct-voz textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;border:1px solid var(--glass-b);border-radius:10px;padding:10px;background:var(--tile);color:var(--ink);margin-top:4px}

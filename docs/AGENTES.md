@@ -63,3 +63,8 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 - `.vercelignore` tira do ar os mesmos arquivos internos que o `.assetsignore`.
 - A volta do LinkedIn vai para o endereço onde ela começou a conexão (lista fixa de endereços permitidos na função `linkedin`).
 - Aviso de vencimento do LinkedIn: a função `linkedin`, chamada pelo cron `iris-linkedin-vencimento` todo dia às 09:00, manda uma notificação no celular quando faltam 7 dias ou menos. O aviso sai uma vez por autorização (`config.avisado`).
+
+## Minha voz (03/12/2026)
+- `fin/voz` guarda `{guia, proibidos, exemplos, aprendizados[]}`. O guia foi montado a partir dos posts que ela mesma publicou no LinkedIn (com a autorização dela); os textos do Trello foram descartados porque não são dela.
+- Tudo o que escreve post usa esse guia: a tela Conteúdo (`vozPrompt()`) e o agente do post da semana (`voz()`).
+- Ela pode editar o guia no card "Minha voz". O campo "Não ficou com a sua cara?" registra a correção em `aprendizados` e reescreve o post na hora.
