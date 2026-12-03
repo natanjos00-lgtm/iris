@@ -1,0 +1,60 @@
+"use strict";
+/* ÍRIS · Agentes: o que cada agente fez sozinho, o que encontrou e o que não fez.
+   Os relatórios vêm do documento fin/agentes, escrito pela função "agentes" no servidor. */
+
+let agentesDoc = null, agBusy = false;
+const AGENTES = [
+  { id: "financas", nome: "Finanças", faz: "Confere gastos, limites, parcelas e metas duas vezes por dia e avisa quando algo novo pede atenção.", ativo: true },
+  { id: "triagem", nome: "Triagem da Entrada", faz: "Vai ler Gmail, Agenda e Drive e transformar o que importa em tarefa.", ativo: false },
+  { id: "projetos", nome: "Projetos", faz: "Vai acompanhar os projetos e apontar o que está parado.", ativo: false },
+  { id: "agenda", nome: "Agenda e rotina", faz: "Vai preparar o resumo do dia e achar conflitos de horário.", ativo: false },
+  { id: "conhecimento", nome: "Conhecimento", faz: "Vai guardar decisões e aprendizados com origem e data.", ativo: false }
+];
+const agWhen = iso => { try { return new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
+const AG_STATUS = { ok: "Em dia", aguardando: "Esperando dados", erro: "Não conseguiu rodar" };
+
+function agentesRemote(d){ agentesDoc = d || null; if (current === "agentes") renderAgentes(); if (current === "inicio") try { agentesHomeLine(); } catch {} }
+
+async function agentesRodar(){
+  if (agBusy || !window.irisSb) return; agBusy = true; renderAgentes();
+  try { const { data, error } = await irisSb.functions.invoke("agentes", { body: {} }); if (error || !data || data.ok === false) throw 0; toast("Agente de Finanças atualizado."); }
+  catch { toast("O agente não conseguiu rodar agora. Tente de novo em instantes."); }
+  agBusy = false; renderAgentes();
+}
+
+function renderAgentes(){
+  const v = $("v-agentes"); if (!v) return;
+  const F = agentesDoc && agentesDoc.financas;
+  v.textContent = "";
+  v.append(h("div", { class: "area-h" }, h("div", null, h("div", { class: "eyebrow" }, "Trabalhando por você"), h("h1", { class: "t", id: "h-agentes" }, "Agentes"),
+    h("p", { class: "lede" }, "Cada agente faz sozinho o trabalho interno e mostra aqui o que fez. Nada sai da ÍRIS sem a sua aprovação."))));
+  for (const a of AGENTES) {
+    const card = h("section", { class: "card ag-card" + (a.ativo ? "" : " ag-off"), "aria-labelledby": "ag-" + a.id });
+    const st = a.ativo ? (F ? (AG_STATUS[F.status] || "Em dia") : "Ainda não rodou") : "Em breve";
+    card.append(h("div", { class: "ag-h" }, h("h2", { class: "t", id: "ag-" + a.id }, a.nome), h("span", { class: "ag-st ag-" + (a.ativo ? (F ? F.status : "nunca") : "breve") }, st)),
+      h("p", { class: "small muted" }, a.faz));
+    if (a.id === "financas") {
+      if (F) {
+        card.append(h("p", { class: "ag-resumo" }, F.resumo || ""));
+        if (F.status === "erro" && F.erro) card.append(h("p", { class: "small ag-err" }, "Erro: " + F.erro));
+        const al = (F.alertas || []).filter(x => x.nivel !== "info");
+        if (al.length) card.append(h("ul", { class: "ag-list" }, ...al.map(x => h("li", { class: "ag-" + x.nivel }, x.texto))));
+        else if (F.status === "ok") card.append(h("p", { class: "small" }, "Nada pedindo atenção agora."));
+        card.append(h("details", { class: "ag-conta" }, h("summary", null, "O que eu fiz e o que não fiz"),
+          h("ul", null, ...(F.fez || []).map(t => h("li", null, t)), ...(F.naoFez || []).map(t => h("li", { class: "muted" }, t)))));
+        card.append(h("p", { class: "small muted" }, "Última verificação: " + agWhen(F.rodouEm) + (F.historico ? ` · ${F.historico.length} verificações registradas` : "")));
+      } else card.append(h("p", { class: "small" }, "Ele roda sozinho às 7h e às 19h. Você também pode pedir agora."));
+      card.append(h("div", { class: "ag-acts" }, h("button", { class: "btn olive", type: "button", disabled: agBusy || !window.irisSb, onclick: agentesRodar }, agBusy ? "Verificando…" : "Verificar agora"),
+        h("a", { class: "btn ghost", href: "#financeiro" }, "Abrir Finanças")));
+    }
+    v.append(card);
+  }
+}
+
+/* linha discreta no Início: só quando o agente tem algo importante */
+function agentesHomeLine(){
+  const el = $("agHome"); if (!el) return;
+  const F = agentesDoc && agentesDoc.financas, alto = F ? (F.alertas || []).filter(x => x.nivel === "alto") : [];
+  el.hidden = !alto.length; if (!alto.length) return;
+  el.textContent = ""; el.append(h("a", { href: "#agentes" }, h("b", null, "Agente de Finanças: "), alto[0].texto + (alto.length > 1 ? ` (+${alto.length - 1})` : "")));
+}
