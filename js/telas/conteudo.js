@@ -404,7 +404,7 @@ function linkedinCard(){
   return c;
 }
 async function linkedinAutorizar(){
-  const r = await liCall("autorizar");
+  const r = await liCall("autorizar", { origem:location.origin });
   if (!r.ok || !r.url) { toast("Não consegui abrir a autorização: " + (r.erro || "")); return; }
   location.href = r.url;
 }

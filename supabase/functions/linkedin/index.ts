@@ -22,6 +22,9 @@ const APP = (Deno.env.get("IRIS_APP_URL") ?? "https://iris.natanjos00.workers.de
 const REDIRECT = `${URL_}/functions/v1/linkedin`;
 const VERSAO = Deno.env.get("LINKEDIN_VERSION") ?? "202609";
 const SCOPES = "openid profile w_member_social";
+// endereços da ÍRIS para onde a volta do LinkedIn pode ir (a Cloudflare é bloqueada em algumas redes)
+const ORIGENS = [APP, "https://iris-natanjos.vercel.app"];
+const origemOk = (o: unknown) => typeof o === "string" && ORIGENS.includes(o.replace(/\/$/, "")) ? o.replace(/\/$/, "") : APP;
 
 async function ler(uid: string) {
   const { data } = await svc.from("conector_segredos").select("*").eq("user_id", uid).eq("servico", "linkedin").maybeSingle();
@@ -71,10 +74,11 @@ Deno.serve(async (req: Request) => {
   // volta do LinkedIn depois que ela autoriza: troca o código pelo token e devolve para a ÍRIS
   if (req.method === "GET") {
     const code = url.searchParams.get("code"), state = url.searchParams.get("state") ?? "";
-    const volta = (q: string) => Response.redirect(`${APP}/?linkedin=${q}#conteudo`, 302);
-    if (!code) return volta(encodeURIComponent(url.searchParams.get("error") ?? "cancelado"));
     const { data: rows } = await svc.from("conector_segredos").select("*").eq("servico", "linkedin");
     const row = (rows ?? []).find((r: any) => r.config?.state && r.config.state === state);
+    const base = origemOk(row?.config?.volta);
+    const volta = (q: string) => Response.redirect(`${base}/?linkedin=${q}#conteudo`, 302);
+    if (!code) return volta(encodeURIComponent(url.searchParams.get("error") ?? "cancelado"));
     if (!row) return volta("estado_invalido");
     const d = row.dados ?? {};
     const tk = await fetch("https://www.linkedin.com/oauth/v2/accessToken", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -114,7 +118,7 @@ Deno.serve(async (req: Request) => {
         const row = await ler(uid); const d = row?.dados ?? {};
         if (!d.client_id) return json({ ok: false, erro: "Guarde primeiro o ID e o segredo do app." });
         const state = crypto.randomUUID();
-        await salvar(uid, d, { ...(row?.config ?? {}), state });
+        await salvar(uid, d, { ...(row?.config ?? {}), state, volta: origemOk(body.origem) });
         const q = new URLSearchParams({ response_type: "code", client_id: d.client_id, redirect_uri: REDIRECT, state, scope: SCOPES });
         return json({ ok: true, url: "https://www.linkedin.com/oauth/v2/authorization?" + q.toString() });
       }
