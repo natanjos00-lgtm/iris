@@ -18,7 +18,7 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => { try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")!).default; } catch { return ""; } })();
 const svc = createClient(URL_, svcKey);
 const API = "https://api.trello.com/1";
-const MAX_LISTAS = 12;
+const MAX_LISTAS = 60;
 
 type Cred = { key: string; token: string };
 async function trello(c: Cred, path: string) {

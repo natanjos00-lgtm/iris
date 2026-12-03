@@ -119,16 +119,16 @@ async function abrirTrelloSetup(soListas){
     if (!r.ok) { f.append(h("p",{class:"err"}, r.erro || "falhou"), h("div",{class:"row-end"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Fechar"))); return; }
     const marcadas = new Set(((ct.trello && ct.trello.listas) || []).map(l => l.id));
     f.textContent = "";
-    f.append(h("h2",{class:"t",id:"trlT"},"De quais listas vêm as ideias?"), h("p",{class:"small muted"},"Marque até 12 listas. A ÍRIS lê os cartões abertos delas."));
+    f.append(h("h2",{class:"t",id:"trlT"},"De quais listas vêm as ideias?"), h("p",{class:"small muted"},"Marque as listas (ou toque no nome do quadro para marcar todas dele). A ÍRIS lê os cartões abertos."));
     const box = h("div",{class:"ct-trq"});
     for (const q of r.quadros) { if (!q.listas.length) continue;
-      box.append(h("div",{class:"small ct-trqh"}, q.nome));
+      box.append(h("button",{class:"small ct-trqh",type:"button",title:"Marcar ou desmarcar todas as listas deste quadro",onclick:e=>{ const cbs = []; let n = e.currentTarget.nextElementSibling; while (n && n.tagName === "LABEL") { cbs.push(n.querySelector("input")); n = n.nextElementSibling; } const all = cbs.every(c => c.checked); cbs.forEach(c => c.checked = !all); }}, q.nome));
       for (const l of q.listas) box.append(h("label",{class:"ct-check"}, h("input",{type:"checkbox",value:l.id,"data-nome":l.nome,"data-quadro":q.nome,checked:marcadas.has(l.id)}), " " + l.nome)); }
     if (!box.childElementCount) box.append(h("p",{class:"small"},"Não achei quadros abertos nesta conta do Trello."));
     f.append(box, err, h("div",{class:"row-end",style:"margin-top:8px"}, h("button",{class:"btn ghost",type:"button",onclick:close},"Cancelar"), h("button",{class:"btn olive",type:"submit",id:"trlGo"},"Salvar e buscar")));
     f.onsubmit = async ev => { ev.preventDefault();
       const listas = [...box.querySelectorAll("input:checked")].map(x => ({ id:x.value, nome:x.dataset.nome, quadro:x.dataset.quadro }));
-      if (listas.length > 12) return fail("Escolha no máximo 12 listas.");
+      if (listas.length > 60) return fail("Escolha no máximo 60 listas.");
       $("trlGo").disabled = true; $("trlGo").textContent = "Buscando…";
       const s = await trelloCall("escolher", { listas });
       if (!s.ok && s.erro) { $("trlGo").disabled = false; $("trlGo").textContent = "Salvar e buscar"; return fail(s.erro); }

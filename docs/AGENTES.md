@@ -46,5 +46,5 @@ Depende do conector do Supabase com acesso ao projeto da ÍRIS. Não usa IA nem 
 ## Ideias do Trello (ativo desde 02/12/2026)
 - Função `trello` (Edge Function, `verify_jwt` false, autenticação própria: só a dona ou o cron). API do Trello gratuita.
 - A usuária cria uma chave de API num Power-Up dela e autoriza um token **só de leitura** (`scope=read`, `expiration=never`). Chave e token ficam em `conector_segredos` (RLS sem políticas; acesso revogado para anon/authenticated), e o app nunca lê o token de volta.
-- Ela escolhe até 12 listas. Os cartões abertos vão para a tabela `ideias` (upsert por `external_id`, sem mexer no status). "Usar" preenche a ideia do post e, quando o post é guardado, a ideia fica como `usada`. "Arquivar" só vale na ÍRIS; no Trello nada muda.
+- Ela escolhe até 60 listas (tocar no nome do quadro marca todas dele). Os cartões abertos vão para a tabela `ideias` (upsert por `external_id`, sem mexer no status). "Usar" preenche a ideia do post e, quando o post é guardado, a ideia fica como `usada`. "Arquivar" só vale na ÍRIS; no Trello nada muda.
 - Agenda: `iris-trello-ideias`, às 06:40 e 18:40 em Salvador (`supabase/sql/trello_cron.sql`).

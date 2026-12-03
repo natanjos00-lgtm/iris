@@ -341,3 +341,4 @@ html.cx-lock,html.cx-lock body{overflow:hidden}
 .ct-trqh{margin:10px 0 2px;font-weight:600;color:var(--ink)}
 .dlg label.ct-check,.ct-card label.ct-check{display:flex!important;flex-direction:row;align-items:center;gap:8px;text-align:left;margin:4px 0;color:var(--ink-2)}
 .dlg label.ct-check input{width:auto;margin:0}
+button.ct-trqh{display:block;background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px}
