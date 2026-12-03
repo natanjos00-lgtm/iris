@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/identidade.css?v=62">
 <link rel="stylesheet" href="css/hud.css?v=87">
 <link rel="stylesheet" href="css/moto.css?v=63">
-<link rel="stylesheet" href="css/visual.css?v=3">
+<link rel="stylesheet" href="css/visual.css?v=6">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
 </head><body>
 <canvas id="bgfx" aria-hidden="true"></canvas>
@@ -69,22 +69,25 @@
   <aside class="side" aria-label="Navegação">
     <a class="brand" href="#inicio" data-r="inicio" title="ÍRIS — início" aria-label="ÍRIS, ir para o início"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><div><b id="brandName">ÍRIS</b><span>Assistente Pessoal Inteligente</span></div></a>
     <nav class="nav" id="nav">
-      <a href="#pessoal" data-r="pessoal" title="Pessoal"><svg class="i"><use href="#i-leaf"/></svg>Pessoal</a>
-      <a href="#trabalho" data-r="trabalho" title="Trabalho"><svg class="i"><use href="#i-work"/></svg>Trabalho</a>
-      <a href="#faculdade" data-r="faculdade" title="Faculdade"><svg class="i"><use href="#i-grad"/></svg>Faculdade</a>
-      <a href="#casa" data-r="casa" title="Casa e Obra"><svg class="i"><use href="#i-home"/></svg>Casa &amp; Obra</a>
-      <a href="#financeiro" data-r="financeiro" title="Finanças"><svg class="i"><use href="#i-bars"/></svg>Finanças</a>
-      <a href="#moto" data-r="moto" title="Minha moto"><svg class="i"><use href="#i-moto"/></svg>Moto</a>
-      <a href="#metas" data-r="metas" title="Metas"><svg class="i"><use href="#i-target"/></svg>Metas</a>
-      <a href="#projetos" data-r="projetos" title="Projetos"><svg class="i"><use href="#i-layers"/></svg>Projetos</a>
-      <a href="#biblioteca" data-r="biblioteca" title="Biblioteca"><svg class="i"><use href="#i-book"/></svg>Biblioteca</a>
-      <div class="sep" aria-hidden="true"></div>
-      <a href="#iris" data-r="iris" title="Conversar com a ÍRIS"><svg class="i"><use href="#i-chat"/></svg>Conversar com a ÍRIS</a>
-      <a href="#agentes" data-r="agentes" title="Agentes"><svg class="i"><use href="#i-agents"/></svg><span class="nl">Agentes</span></a>
+      <details class="ngrp" id="grpVida"><summary title="Minha vida"><svg class="i"><use href="#i-leaf"/></svg><span class="nl">Minha vida</span><svg class="i nchev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <a href="#pessoal" data-r="pessoal" title="Pessoal"><svg class="i"><use href="#i-leaf"/></svg><span class="nl">Pessoal</span></a>
+        <a href="#trabalho" data-r="trabalho" title="Trabalho"><svg class="i"><use href="#i-work"/></svg><span class="nl">Trabalho</span></a>
+        <a href="#faculdade" data-r="faculdade" title="Faculdade"><svg class="i"><use href="#i-grad"/></svg><span class="nl">Faculdade</span></a>
+        <a href="#casa" data-r="casa" title="Casa e Obra"><svg class="i"><use href="#i-home"/></svg><span class="nl">Casa &amp; Obra</span></a>
+        <a href="#metas" data-r="metas" title="Metas"><svg class="i"><use href="#i-target"/></svg><span class="nl">Metas</span></a>
+        <a href="#projetos" data-r="projetos" title="Projetos"><svg class="i"><use href="#i-layers"/></svg><span class="nl">Projetos</span></a>
+        <a href="#biblioteca" data-r="biblioteca" title="Biblioteca"><svg class="i"><use href="#i-book"/></svg><span class="nl">Biblioteca</span></a>
+        <a href="#moto" data-r="moto" title="Minha moto"><svg class="i"><use href="#i-moto"/></svg><span class="nl">Moto</span></a>
+      </details>
+      <a href="#financeiro" data-r="financeiro" title="Finanças"><svg class="i"><use href="#i-bars"/></svg><span class="nl">Finanças</span></a>
       <a href="#conteudo" data-r="conteudo" title="Conteúdo"><svg class="i"><use href="#i-spark"/></svg><span class="nl">Conteúdo</span></a>
-      <a href="#memoria" data-r="memoria" title="Memória"><svg class="i"><use href="#i-bulb"/></svg><span class="nl">Memória</span></a>
-      <a href="#aprovacoes" data-r="aprovacoes" title="Aprovações"><svg class="i"><use href="#i-check"/></svg><span class="nl">Aprovações</span><i class="ap-n" id="apN" hidden></i></a>
-      <a href="#entrada" data-r="entrada" title="Entrada"><svg class="i"><use href="#i-down"/></svg><span class="nl">Entrada</span><i class="ap-n" id="inN" hidden></i></a>
+      <a href="#iris" data-r="iris" title="Conversar com a ÍRIS"><svg class="i"><use href="#i-chat"/></svg><span class="nl">Conversar</span></a>
+      <details class="ngrp" id="grpIris"><summary title="ÍRIS: aprovações, agentes, memória e entrada"><svg class="i"><use href="#i-agents"/></svg><span class="nl">ÍRIS</span><i class="ap-n" id="grpN" hidden></i><svg class="i nchev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <a href="#aprovacoes" data-r="aprovacoes" title="Aprovações"><svg class="i"><use href="#i-check"/></svg><span class="nl">Aprovações</span><i class="ap-n" id="apN" hidden></i></a>
+        <a href="#agentes" data-r="agentes" title="Agentes"><svg class="i"><use href="#i-agents"/></svg><span class="nl">Agentes</span></a>
+        <a href="#memoria" data-r="memoria" title="Memória"><svg class="i"><use href="#i-bulb"/></svg><span class="nl">Memória</span></a>
+        <a href="#entrada" data-r="entrada" title="Entrada"><svg class="i"><use href="#i-down"/></svg><span class="nl">Entrada</span><i class="ap-n" id="inN" hidden></i></a>
+      </details>
     </nav>
     <button class="cfg" id="notifBtn" type="button" title="Avisos"><svg class="i"><use href="#i-bell"/></svg><span>Avisos no celular</span></button>
     <button class="cfg" id="installBtn" type="button" title="Instalar o app" hidden><svg class="i"><use href="#i-plus"/></svg><span>Instalar o app</span></button>
@@ -124,6 +127,8 @@
           <div class="nn-line" id="nnSel"><span class="nn-k">Área ativa</span><b class="nn-n" id="nnName">Pessoal</b><span class="nn-i" id="nnInfo" aria-live="polite"></span><a class="nn-go" id="nnGo" href="#pessoal">Abrir</a><button class="nn-go nn-enter" id="nnEnter" type="button" aria-label="Explorar a galáxia da ÍRIS">Explorar</button></div>
         </div>
         <div class="hero-copy">
+          <div class="pe" id="perola"><canvas id="perolaCv" tabindex="0" role="button" aria-label="Tocar na ÍRIS para ela falar do seu dia"></canvas></div>
+          <p class="pe-say" id="peSay" aria-live="polite"></p>
           <h2>Como posso te ajudar hoje?</h2>
           <form class="askbar" id="askbar" autocomplete="off">
             <button type="button" id="askMic" aria-label="Falar com a ÍRIS"><svg class="i"><use href="#i-mic"/></svg></button>
@@ -329,11 +334,13 @@
 <script src="js/telas/aprovacoes.js?v=80"></script>
 <script src="js/telas/agentes.js?v=7"></script>
 <script src="js/telas/conteudo.js?v=9"></script>
-<script src="js/telas/resumo.js?v=1"></script>
+<script src="js/telas/resumo.js?v=3"></script>
 <script src="js/telas/memoria.js?v=1"></script>
 <script src="js/telas/projetos.js?v=1"></script>
 <script src="js/telas/entrada.js?v=78"></script>
 <script src="js/telas/navegacao.js?v=80"></script>
+<script src="js/telas/perola.js?v=1"></script>
+<script src="js/telas/menu.js?v=1"></script>
 <script src="js/iniciar.js?v=80"></script>
 
 </body></html>
