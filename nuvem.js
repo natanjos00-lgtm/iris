@@ -32,7 +32,7 @@ try{$('#lg-e').value=localStorage.getItem('planner-email')||''}catch{}
 $('.olho').onclick=e=>{const i=$('#lg-s'),v=i.type==='password';i.type=v?'text':'password';e.target.textContent=v?'esconder':'ver';e.target.setAttribute('aria-label',v?'Esconder a senha':'Mostrar a senha')};
 sb.auth.getSession().then(({data})=>data.session?entra(data.session.user):mostra());
 sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'&&uid)mostra('Sua sessão terminou. Entre de novo.')});
-window.sair=async()=>{uid=null;await sb.auth.signOut({scope:'local'});try{localStorage.removeItem('meu-planner-v1')}catch{}location.replace('/')};
+window.sair=async()=>{try{await Promise.race([window.notif?.desliga(),new Promise(r=>setTimeout(r,3000))])}catch{}uid=null;await sb.auth.signOut({scope:'local'});try{localStorage.removeItem('meu-planner-v1')}catch{}location.replace('/')};
 
 /* Muse */
 const MCP=URL_SB+'/functions/v1/planner-muse',PED=`Crie um conector personalizado chamado Planner, usando o servidor MCP em ${MCP} (HTTP, por POST). A autenticação é pelo cabeçalho Authorization: Bearer seguido da minha chave. Peça a chave pelo campo seguro de credenciais, nunca na conversa. Depois liste as ferramentas, teste só a consulta (listar_itens) e salve como habilidade "Planner". A partir daí, quando eu pedir para mandar algo ao planner, separe em itens com tipo, área e data e use adicionar_itens. Só exclua (excluir_itens) quando eu pedir, e confirme comigo se houver dúvida.`;
@@ -43,4 +43,13 @@ D.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{try{await navigat
 D.querySelectorAll('[data-off]').forEach(b=>b.onclick=async()=>{b.disabled=true;await sb.from('planner_chaves').delete().eq('id',b.dataset.off);telaMuse(D)});
 const n=$('#mn');if(n)n.onclick=async()=>{n.disabled=true;const k='pln_'+btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(33)))).replace(/\+/g,'-').replace(/\//g,'_'),h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k)))].map(x=>x.toString(16).padStart(2,'0')).join('');const{error}=await sb.from('planner_chaves').insert({nome:'Muse',hash:h});if(error){n.disabled=false;n.textContent='Não deu certo, tente de novo';return}telaMuse(D,k)}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js');
+/* Notificações neste aparelho */
+const fn=async(acao,tk)=>{const r=await fetch(URL_SB+'/functions/v1/planner-avisos',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,...(tk?{Authorization:'Bearer '+tk}:{})},body:JSON.stringify({acao})}),j=await r.json();if(!r.ok)throw new Error(j.erro||'falha');return j};
+const reg_=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,x)=>setTimeout(()=>x(new Error('sw')),8000))]);
+const grava=async s=>{const j=s.toJSON(),ua=navigator.userAgent,{error}=await sb.from('planner_push').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,aparelho:/iPad|Tablet/i.test(ua)||(/Android/.test(ua)&&!/Mobile/.test(ua))?'Tablet':/Android|iPhone/.test(ua)?'Celular':'Computador',fuso:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Bahia'});if(error)throw error};
+window.notif={
+  async estado(){if(!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window))return/iPhone|iPad/.test(navigator.userAgent)?'ios':'nao';if(Notification.permission==='denied')return'bloqueado';try{const s=await(await reg_()).pushManager.getSubscription();return s&&Notification.permission==='granted'?'ligado':'desligado'}catch{return'desligado'}},
+  async liga(){if(await Notification.requestPermission()!=='granted')return'bloqueado';const r=await reg_(),{chave}=await fn('chave'),b=Uint8Array.from(atob(chave.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-chave.length%4)%4)),c=>c.charCodeAt(0));let s=await r.pushManager.getSubscription();s=s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b});try{await grava(s)}catch(e){await s.unsubscribe();throw e}await window.notif.teste();return'ligado'},
+  async desliga(){const s=await(await reg_()).pushManager.getSubscription();if(s){await sb.from('planner_push').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}return'desligado'},
+  async teste(){const{data}=await sb.auth.getSession();return(await fn('teste',data.session?.access_token)).enviados}};
 })();
