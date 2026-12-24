@@ -582,9 +582,9 @@ WS.push(`repeating-linear-gradient(90deg,${r_} 0 14px,#f7ecdc 14px 28px)`,`radia
 const FNM=['Narcisos','Hibiscos','Camélias','Margaridas','Cravos','Rosas','Lavandas','Hortênsias','Cosmos','Dálias','Magnólias','Girassóis'];
 
 /* Diário */
-R.diario=()=>{const d=S.date,x=dd(),A_=Object.entries(items).filter(([k,v])=>v.k==='d'&&v.text?.trim()&&k!=='dn-'+d&&k.slice(3)<=(d>today()?d:today())).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,5),h=(t,k,c)=>bl(t,fld('dn-'+d,k,t,'ruled','style="min-height:105px"'),c,'','grow');
+R.diario=()=>{const d=S.date,x=dd(),h=(t,k,c,b='')=>bl(t,fld('dn-'+d,k,t,'ruled','style="min-height:105px"'),c,b,'grow');
 return[`<div class="pt nof"><span class="big">${+d.slice(8)}</span><h1 style="font-size:30px">Querido diário<small>${cap(fmt(d,{weekday:'long'}))}, ${fmt(d,{month:'long',year:'numeric'})}</small></h1></div><div class="dmo"><span>Hoje eu me senti</span><div class="moo">${FACE.map((p,i)=>`<button data-a="mood" data-n="${i+1}" aria-pressed="${x.mood===i+1}" aria-label="${FN[i]}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8.5 9v.5M15.5 9v.5${p}"/></svg></button>`).join('')}</div></div>`+bl('Como foi o dia',memo('dn-'+d,'Conte aqui como foi o seu dia'),'pessoal','','grow'),
-h('O melhor momento','b','financeira')+h('Sou grata por','g','pessoal')+h('O que aprendi hoje','l','academica')+bl('Páginas anteriores',A_.map(([k,v])=>`<div class="ln"><button class="tt" data-a="diav" data-d="${k.slice(3)}">${esc(v.text.trim().split('\n')[0].slice(0,60))}</button><small>${fmt(k.slice(3),{day:'numeric',month:'short'})}</small></div>`).join('')||'<p class="muted" style="padding:8px 4px">Os dias que você escrever aparecem aqui.</p>','trabalho','<button data-a="addfoto">+ Foto do dia</button>')]};
+h('O melhor momento','b','financeira','<button data-a="addfoto">+ Foto do dia</button>')+h('Sou grata por','g','pessoal')+h('O que aprendi hoje','l','academica')]};
 
 /* Acadêmica: um caderno para cada matéria */
 const mats=()=>all('s').sort((a,b)=>a.name.localeCompare(b.name)),fls=id=>all('n').filter(x=>x.sub===id).sort((a,b)=>(a.ord??a.at)-(b.ord??b.at)||a.at-b.at);
